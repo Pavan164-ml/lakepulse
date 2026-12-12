@@ -1,0 +1,12 @@
+version: 2
+sources:
+  - name: bronze
+    description: Raw rows written by the Python ingest job (jobs/daily_pipeline.py). Nothing typed yet.
+    schema: "{{ target.schema }}"
+    tables:
+      - name: bronze_samsung
+        description: One row per Samsung export CSV row; record is a map of column -> string.
+      - name: bronze_samsung_json
+        description: One row per JSON time-series file linked from a CSV row; is_synthetic marks generated test data.
+      - name: bronze_health_connect
+        description: One row per Health Connect record from the phone app, or a manual entry.

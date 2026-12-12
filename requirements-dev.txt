@@ -1,0 +1,7 @@
+# Tests and local runs (synthetic data only)
+-r requirements.txt
+pytest>=8
+reportlab>=4.0
+matplotlib>=3.7
+numpy>=1.24
+pre-commit>=3

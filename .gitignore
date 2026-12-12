@@ -1,0 +1,50 @@
+# ---- Real data never goes in this public repo ----
+data/
+realdata*/
+*.csv
+!transform/seeds/*.csv
+jsons/
+*.ndjson
+*.jsonl
+*.pdf
+!docs/sample_weekly_report.pdf
+
+# ---- Local warehouses, dbt output, metastores ----
+.local_warehouse*/
+spark-warehouse/
+metastore_db/
+derby.log
+transform/target/
+transform/logs/
+transform/dbt_packages/
+*.parquet
+
+# ---- Secrets and local settings ----
+.env
+.env.*
+.databrickscfg
+*.keystore
+*.jks
+.memory/
+local_memory*.json
+
+# ---- Python / tooling ----
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.databricks/
+
+# ---- Android ----
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+
+.venv*/
+.local_data*/

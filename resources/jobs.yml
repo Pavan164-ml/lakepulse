@@ -1,0 +1,96 @@
+resources:
+  jobs:
+    pulselake_setup:
+      name: pulselake-setup
+      description: Creates the schema, volumes, raw folders and memory tables. Safe to re-run.
+      tasks:
+        - task_key: setup
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/setup.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+      environments: &env
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies: [pyyaml, openai, reportlab, matplotlib]
+
+    pulselake_daily:
+      name: pulselake-daily
+      description: >
+        New files -> bronze (Python) -> silver and gold (dbt on the SQL warehouse) ->
+        health flags, learned patterns, nudges and correlations (Python).
+      schedule:
+        quartz_cron_expression: "0 30 6,21 * * ?"   # 06:30 and 21:30, after the phone sync
+        timezone_id: ${var.timezone}
+        pause_status: UNPAUSED
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: ingest
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/daily_pipeline.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--step", "ingest"]
+
+        - task_key: transform
+          depends_on: [{task_key: ingest}]
+          environment_key: dbt
+          dbt_task:
+            project_directory: ../transform
+            warehouse_id: ${var.warehouse_id}
+            catalog: ${var.catalog}
+            schema: ${var.schema}
+            # Databricks writes the connection profile for this task, so no token is stored anywhere.
+            # Goal values come from conf/config.yml through these vars.
+            commands:
+              - >-
+                dbt build --vars '{"timezone": "${var.timezone}", "steps_goal": ${var.steps_goal},
+                "sleep_hours_goal": ${var.sleep_hours_goal}, "max_sitting_minutes": ${var.max_sitting_minutes}}'
+
+        - task_key: analytics
+          depends_on: [{task_key: transform}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/daily_pipeline.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--step", "analytics"]
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies: [pyyaml, openai, reportlab, matplotlib]
+        - environment_key: dbt
+          spec:
+            client: "2"
+            dependencies: ["dbt-databricks>=1.9,<2.0"]
+
+    pulselake_weekly_report:
+      name: pulselake-weekly-report
+      description: Builds last week's PDF report into the reports volume.
+      schedule:
+        quartz_cron_expression: "0 0 7 ? * MON"
+        timezone_id: ${var.timezone}
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: report
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/weekly_report.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}",
+                         "--llm-endpoint", "${var.llm_endpoint}"]
+      environments: *env
+
+    pulselake_log_agent:
+      name: pulselake-log-agent (optional)
+      description: Registers the agent in Unity Catalog for Model Serving. Only needed for agent.mode=serving.
+      tasks:
+        - task_key: log
+          environment_key: agent
+          spark_python_task:
+            python_file: ../jobs/log_agent.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}",
+                         "--warehouse-id", "${var.warehouse_id}"]
+      environments:
+        - environment_key: agent
+          spec:
+            client: "2"
+            dependencies: [pyyaml, openai, "mlflow>=3.1", databricks-sdk]

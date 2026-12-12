@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulselake"
+version = "0.1.0"
+description = "Personal health lakehouse on Databricks: Samsung Health / Fit3 pipeline, analytics, agent with memory, weekly PDF."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["pyyaml>=6.0", "pandas>=2.0", "numpy>=1.24"]
+
+[project.optional-dependencies]
+spark = ["pyspark>=3.5"]
+agent = ["openai>=1.40", "databricks-sdk>=0.60"]
+report = ["reportlab>=4.0", "matplotlib>=3.7"]
+app = ["streamlit>=1.50", "plotly>=5.20"]
+serving = ["mlflow>=3.1"]
+lakebase = ["psycopg[binary]>=3.1"]
+dev = ["pytest>=8", "pyspark>=3.5", "openai>=1.40", "databricks-sdk>=0.60", "reportlab>=4.0", "matplotlib>=3.7",
+       "streamlit>=1.50", "plotly>=5.20", "pre-commit>=3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "scripts"]

@@ -1,0 +1,50 @@
+version: 2
+# Column notes here become table and column comments in Unity Catalog (persist_docs), so the
+# agent, Genie and anyone browsing the catalog read the same definitions.
+models:
+  - name: gold_daily_health
+    description: One row per day. Sleep, SpO2 and overnight heart rate belong to the day you wake up. synthetic_parts lists anything that came from generated test data.
+    columns:
+      - name: local_date
+        tests: [unique, not_null]
+      - name: steps
+        description: Steps that day (Samsung's combined total, or the minute counts if larger).
+      - name: active_hours
+        description: Waking hours (8:00-22:00 by default) with at least 250 steps.
+      - name: longest_sitting_min
+        description: Longest waking stretch with almost no steps, in minutes.
+      - name: resting_hr
+        description: Lowest 5-minute average heart rate while asleep; the daytime low when there is no overnight data.
+      - name: overnight_dip_pct
+        description: How far your sleeping heart rate sits below the previous day's waking average, in percent.
+      - name: sleep_debt_7d_hours
+        description: Hours short of the sleep goal over the last 7 nights.
+      - name: is_synthetic
+        description: True when any part of the day came from generated test data. Never present these as real insights.
+  - name: gold_hourly_summary
+    description: One row per hour with steps, heart rate, stress and context (asleep, workout, breathing in the previous hour, meal in the previous 2 hours, sitting minutes, short sleep last night).
+  - name: gold_workout_summary
+    description: Workouts with heart-rate zones (share of max heart rate), recovery (heart-rate drop 1 and 5 minutes after), pace and weather.
+    columns:
+      - name: session_id
+        tests: [unique, not_null]
+  - name: gold_weekly_health
+    description: One row per week (Monday start) with changes against the previous 4 weeks.
+    columns:
+      - name: week_start
+        tests: [unique, not_null]
+  - name: gold_metric_baseline
+    description: Each day's value against your own previous 28 days; is_anomaly marks values beyond 2 standard deviations on the side that matters for that metric.
+  - name: gold_wellness_daily
+    description: Daily wellness score (the day against your goals) and morning readiness score (sleep, overnight heart-rate dip, resting heart rate against your normal, sleep debt). Wellness insights, not diagnosis.
+    columns:
+      - name: local_date
+        tests: [unique, not_null]
+  - name: gold_sedentary_blocks
+    description: Each sitting block during waking hours; is_long marks blocks over the sitting limit.
+  - name: gold_meal_walks
+    description: Each logged lunch and dinner, whether you walked 15-60 minutes after it, and heart rate and stress 1-3 hours later.
+  - name: gold_overnight_hr
+    description: Overnight heart rate per night, dated by the day you wake up.
+  - name: gold_day_timeline
+    description: Events for replaying a day (sleep, workouts, meals, breathing, mood, alerts, long sitting, high-stress hours). Labels hold numbers and codes only.

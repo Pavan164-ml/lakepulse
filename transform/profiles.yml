@@ -1,0 +1,30 @@
+# dbt connection profiles. No secrets here: Databricks values come from environment variables.
+# In a Databricks job the dbt task makes its own profile from the SQL warehouse, so this file is
+# only used on a laptop.
+pulselake:
+  target: databricks
+  outputs:
+    databricks:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST', '') | replace('https://', '') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH', '') }}"     # SQL warehouse > Connection details
+      token: "{{ env_var('DATABRICKS_TOKEN', '') }}"
+      catalog: "{{ env_var('PULSELAKE_CATALOG', 'personal_os') }}"
+      schema: "{{ env_var('PULSELAKE_SCHEMA', 'health') }}"
+      threads: 4
+    local:
+      # Laptop tests: local Spark with a file-based metastore (scripts/run_local.py sets these).
+      type: spark
+      method: session
+      host: localhost
+      schema: "{{ env_var('PULSELAKE_SCHEMA', 'pulselake_local') }}"
+      threads: 1
+      server_side_parameters:
+        "spark.sql.session.timeZone": "UTC"
+        "spark.sql.warehouse.dir": "{{ env_var('PULSELAKE_LOCAL_WAREHOUSE_ABS', '') }}"
+        "spark.sql.catalogImplementation": "hive"
+        "javax.jdo.option.ConnectionURL": "jdbc:derby:;databaseName={{ env_var('PULSELAKE_LOCAL_WAREHOUSE_ABS', '') }}/metastore_db;create=true"
+        "spark.driver.extraJavaOptions": "-Dderby.system.home={{ env_var('PULSELAKE_LOCAL_WAREHOUSE_ABS', '') }}"
+        "spark.sql.shuffle.partitions": "4"
+        "spark.ui.enabled": "false"
+        "spark.driver.memory": "4g"

@@ -1,0 +1,78 @@
+import datetime as dt
+
+import pandas as pd
+
+from pulselake.analytics import context_patterns, flags, nudges, patterns
+
+
+def test_planted_sleep_stress_pattern_is_found(daily, cfg):
+    found = {p.pattern_id: p for p in patterns.mine(daily, None, cfg, today=dt.date(2026, 11, 29))}
+    assert "short_sleep_avg_stress" in found
+    assert found["short_sleep_avg_stress"].effect_pct > 0
+    assert "weekend_steps" in found
+
+
+def test_merge_history_counts_confirmations(daily, cfg):
+    d1, d2 = dt.date(2026, 11, 28), dt.date(2026, 11, 29)
+    first = patterns.merge_history(None, patterns.mine(daily, None, cfg, today=d1), d1)
+    second = patterns.merge_history(first, patterns.mine(daily, None, cfg, today=d2), d2)
+    assert (second.set_index("pattern_id")["times_confirmed"] >= 2).any()
+    # an old table without uses_synthetic still merges
+    third = patterns.merge_history(second.drop(columns="uses_synthetic"), [], d2)
+    assert not third["active"].any()
+
+
+def test_alert_flags_suggest_doctor_after_several(daily, cfg):
+    d = daily.copy()
+    d.loc[d.index[-3:], "hr_alerts"] = 1
+    f = flags.alert_flags(d, cfg)
+    assert "hr_alerts_repeated" in set(f["flag"])
+    assert "doctor" in f[f["flag"] == "hr_alerts_repeated"]["suggestion"].iloc[0]
+
+
+def test_synthetic_flags_are_marked(daily, cfg):
+    d = daily.copy()
+    d["synthetic_parts"] = "sitting"
+    f = flags.mark_synthetic(flags.daily_flags(d, cfg), d)
+    assert f[f["flag"] == "long_sitting"]["is_synthetic"].all()
+    assert not f[f["flag"] == "sleep_below_goal"]["is_synthetic"].any()
+
+
+def _hourly(days=40):
+    rows = []
+    for i in range(days):
+        day = dt.date(2026, 10, 1) + dt.timedelta(days=i)
+        weekend = day.weekday() >= 5
+        for h in range(8, 22):
+            stress = 45 + (15 if (h == 11 and not weekend) else 0)
+            rows.append({"local_date": day, "hour": h, "hour_start": pd.Timestamp(day) + pd.Timedelta(hours=h),
+                         "is_weekend": weekend, "asleep": False, "avg_stress": stress,
+                         "breathing_prev_hour": h == 15, "active_hour": h in (9, 18), "in_workout": False,
+                         "sedentary_min": 50 if h in (12, 16) else 20, "short_sleep_last_night": False,
+                         "is_synthetic": True})
+    return pd.DataFrame(rows)
+
+
+def test_context_patterns_find_stress_peak_and_mark_synthetic(daily, cfg):
+    h = _hourly()
+    found = {p.pattern_id: p for p in context_patterns.stress_triggers(h, cfg, pd.Timestamp("2026-11-09"), 90)}
+    assert "stress_peak_hours" in found and "11:00" in found["stress_peak_hours"].statement
+    assert found["stress_peak_hours"].uses_synthetic
+    sit = context_patterns.sitting_workday(h, cfg, pd.Timestamp("2026-11-09"), 90)
+    assert sit and "12:00" in sit[0].statement
+
+
+def test_nudges_skip_synthetic_and_include_bedtime(daily, cfg):
+    d = daily.copy()
+    d.loc[d.index[-1], "sleep_debt_7d_hours"] = 4.0
+    pats = pd.DataFrame([{"pattern_id": "stress_peak_hours", "statement": "peaks around 11:00", "active": True,
+                          "uses_synthetic": True, "effect_pct": 20.0}])
+    n = nudges.build(pats, d, None, None, cfg)
+    assert "sleep" in set(n["category"])
+    assert not n["is_synthetic"].any()  # the synthetic stress nudge is dropped
+
+
+def test_correlations_report_n(daily):
+    c = context_patterns.correlations(daily)
+    row = c[(c.metric_a == "sleep_hours") & (c.metric_b == "avg_stress") & (c.lag_days == 0)].iloc[0]
+    assert row["r"] < -0.5 and row["n"] >= 20

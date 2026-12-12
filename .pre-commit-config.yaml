@@ -1,0 +1,10 @@
+# Install once with:  pip install pre-commit && pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: no-real-data
+        name: Block real health data and secrets
+        entry: python scripts/check_no_real_data.py
+        language: system
+        pass_filenames: false
+        always_run: true

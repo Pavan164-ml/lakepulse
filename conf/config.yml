@@ -1,0 +1,89 @@
+# PulseLake configuration. Every setting a person might want to change lives here.
+# Job parameters and environment variables (PULSELAKE_*) override these values.
+
+storage:
+  catalog: personal_os          # create it yourself, or switch to the built-in "workspace" catalog
+  schema: health
+  raw_volume: raw               # /Volumes/<catalog>/<schema>/raw/...
+  reports_volume: reports       # /Volumes/<catalog>/<schema>/reports/...
+  table_format: delta           # tests use parquet locally
+
+ingest:
+  samsung_export_dir: samsung_export     # sub-folder of the raw volume; drop unzipped exports here
+  health_connect_dir: health_connect     # the Android app uploads daily NDJSON files here
+  manual_dir: manual                     # weight entries typed in the app land here
+  default_timezone: Asia/Kolkata         # used when a record has no offset
+
+llm:
+  # Any Databricks Foundation Model API endpoint that supports tool calling.
+  # Check Serving in your workspace for the names you have; Free Edition hides some models.
+  endpoint: databricks-meta-llama-3-3-70b-instruct
+  fallback_endpoint: databricks-gpt-oss-120b
+  temperature: 0.2
+  max_tokens: 1500
+  max_tool_rounds: 6
+
+agent:
+  mode: local                   # local = agent runs inside the Databricks App; endpoint = call a Model Serving endpoint
+  serving_endpoint: pulselake-agent
+  history_turns: 12             # recent turns of the current conversation sent to the model
+  memories_in_context: 15       # long-term memories added to the system prompt
+  patterns_in_context: 10       # learned patterns added to the system prompt
+  sql_row_limit: 500
+
+privacy:
+  # Mood notes, place and company are free text you write. They stay out of every table unless
+  # you switch this on, and even then they are only for local analysis, never shown by the AI.
+  keep_mood_free_text: false
+
+memory:
+  backend: lakebase             # lakebase (default) | delta | local
+  fallback: delta               # used when Lakebase can't be reached; set to none to fail instead
+  lakebase:
+    instance: pulselake-memory  # Lakebase project / instance name
+    database: databricks_postgres
+    schema: pulselake
+
+goals:
+  daily_steps: 6000
+  sleep_hours: 7
+  max_sitting_minutes: 60       # longest stretch with almost no steps during waking hours
+  waking_start_hour: 8
+  waking_end_hour: 22
+  # Placeholders. Leave null until you decide; rules that need them stay off.
+  workouts_per_week: null
+  target_bedtime: null          # "23:30"
+  target_weight_kg: null
+  height_cm: null               # used for BMI when Samsung Health has no height
+  max_resting_hr: null
+
+thresholds:
+  # Wellness nudges, not medical thresholds.
+  active_hour_min_steps: 250            # an hour with fewer steps counts as inactive
+  sitting_bucket_minutes: 15
+  sitting_bucket_max_steps: 60          # a 15-minute block under this counts as sitting
+  low_spo2_min: 90
+  low_spo2_avg: 94
+  high_stress_avg: 60
+  resting_hr_rise_bpm: 7                # vs your own 30-day baseline
+  bedtime_std_minutes: 60
+  days_without_workout: 7
+  min_sleep_session_minutes: 180        # shorter sessions count as naps
+  hr_alerts_per_week: 3                 # this many watch heart-rate alerts in 7 days -> suggest a doctor
+  low_readiness: 50                     # morning readiness below this -> suggest an easier day
+
+nudges:
+  rule_min_confirmations: 3             # a pattern seen on this many runs becomes a learned rule in memory
+  breathing_lead_minutes: 15            # breathing nudge this long before a usual stress peak
+  bedtime_debt_hours: 3                 # bedtime nudge when the 7-night sleep debt reaches this
+  include_synthetic: false              # never nudge from generated test data unless you turn this on
+
+patterns:
+  lookback_days: 90
+  min_samples: 6
+  min_effect_pct: 8                     # ignore differences smaller than this
+
+report:
+  timezone: Asia/Kolkata
+  week_starts_on: monday
+  use_llm_summary: true

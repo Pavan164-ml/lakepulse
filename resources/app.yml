@@ -1,0 +1,15 @@
+resources:
+  apps:
+    pulselake_app:
+      name: pulselake
+      description: Ask questions about your health data; charts, insights, memory and weekly reports.
+      source_code_path: ..          # the bundle root, so the app can import src/pulselake
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: llm
+          serving_endpoint:
+            name: ${var.llm_endpoint}
+            permission: CAN_QUERY

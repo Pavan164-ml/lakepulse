@@ -1,0 +1,52 @@
+# PulseLake: Databricks Asset Bundle. Deploy with:
+#   databricks bundle validate
+#   databricks bundle deploy            (default target: personal)
+#   databricks bundle run pulselake_setup
+# Settings you will most likely change are the variables below (or pass --var name=value).
+bundle:
+  name: pulselake
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for all PulseLake tables and volumes (create it first)
+    default: personal_os
+  schema:
+    description: Schema inside the catalog
+    default: health
+  warehouse_id:
+    description: SQL warehouse id (Free Edition has one; find it under SQL Warehouses > the warehouse > Overview)
+  llm_endpoint:
+    description: Databricks-hosted model the agent and report use
+    default: databricks-meta-llama-3-3-70b-instruct
+  timezone:
+    default: Asia/Kolkata
+  # Keep these in step with goals in conf/config.yml (the dbt models use them for goal flags).
+  steps_goal:
+    default: 6000
+  sleep_hours_goal:
+    default: 7
+  max_sitting_minutes:
+    default: 60
+
+sync:
+  exclude:
+    - data/**
+    - .local_warehouse/**
+    - "**/metastore_db/**"
+    - transform/target/**
+    - transform/logs/**
+    - .local_*/**
+    - android/**
+
+targets:
+  personal:
+    default: true
+    workspace:
+      # host: https://<your-workspace>.cloud.databricks.com   (or set by `databricks auth login`)
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+
+  dev:
+    mode: development   # prefixes resource names with [dev you] and pauses schedules

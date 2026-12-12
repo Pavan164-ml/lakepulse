@@ -1,0 +1,1928 @@
+{
+  "datasets": [
+    {
+      "name": "daily",
+      "displayName": "Daily health",
+      "queryLines": [
+        "SELECT * FROM personal_os.health.gold_daily_health\n"
+      ]
+    },
+    {
+      "name": "weekly",
+      "displayName": "Weekly health",
+      "queryLines": [
+        "SELECT * FROM personal_os.health.gold_weekly_health\n"
+      ]
+    },
+    {
+      "name": "hourly",
+      "displayName": "Hourly steps",
+      "queryLines": [
+        "SELECT local_date, hour, weekday, steps,\n",
+        "       CASE WHEN weekday IN ('Sat', 'Sun') THEN 'weekend' ELSE 'weekday' END AS day_type\n",
+        "FROM personal_os.health.gold_hourly_activity\n"
+      ]
+    },
+    {
+      "name": "workouts",
+      "displayName": "Workouts",
+      "queryLines": [
+        "SELECT * FROM personal_os.health.gold_workout_summary\n"
+      ]
+    },
+    {
+      "name": "flags",
+      "displayName": "Health flags",
+      "queryLines": [
+        "SELECT * FROM personal_os.health.gold_health_flags WHERE NOT coalesce(is_synthetic, false)\n"
+      ]
+    },
+    {
+      "name": "patterns",
+      "displayName": "Learned patterns",
+      "queryLines": [
+        "SELECT statement, suggestion, confidence, times_confirmed, first_seen, last_seen\n",
+        "FROM personal_os.health.gold_patterns WHERE active AND NOT coalesce(uses_synthetic, false) ORDER BY times_confirmed DESC\n"
+      ]
+    },
+    {
+      "name": "wellness",
+      "displayName": "Readiness and wellness",
+      "queryLines": [
+        "SELECT local_date, readiness_score, readiness_band, wellness_score, sleep_debt_7d_hours,\n",
+        "       CASE WHEN is_synthetic THEN 'includes test data' ELSE 'real' END AS data_kind\n",
+        "FROM personal_os.health.gold_wellness_daily\n"
+      ]
+    },
+    {
+      "name": "hourly_ctx",
+      "displayName": "Hourly stress and sitting",
+      "queryLines": [
+        "SELECT local_date, hour, CASE WHEN is_weekend THEN 'weekend' ELSE 'workday' END AS day_type,\n",
+        "       avg_stress, sedentary_min, steps\n",
+        "FROM personal_os.health.gold_hourly_summary WHERE NOT asleep\n"
+      ]
+    },
+    {
+      "name": "nudges",
+      "displayName": "Today's nudges",
+      "queryLines": [
+        "SELECT time_hint, category, message, reason FROM personal_os.health.gold_nudges\n",
+        "WHERE NOT coalesce(is_synthetic, false) ORDER BY time_hint\n"
+      ]
+    },
+    {
+      "name": "meal_walks",
+      "displayName": "After-meal walks",
+      "queryLines": [
+        "SELECT local_date, meal, CASE WHEN walked THEN 'walked after' ELSE 'no walk' END AS after_meal,\n",
+        "       avg_stress_1_3h, avg_hr_1_3h FROM personal_os.health.gold_meal_walks\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# PulseLake: your health at a glance",
+                "Fit3 + Samsung Health data, refreshed daily. Goals: 6,000 steps, 7 h sleep, no sitting stretch over 60 min."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "dates",
+            "queries": [
+              {
+                "name": "f_daily_0",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_hourly_1",
+                "query": {
+                  "datasetName": "hourly",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_workouts_2",
+                "query": {
+                  "datasetName": "workouts",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_flags_3",
+                "query": {
+                  "datasetName": "flags",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_daily_0"
+                  },
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_hourly_1"
+                  },
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_workouts_2"
+                  },
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_flags_3"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dates"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c_steps",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "avg(steps)",
+                      "expression": "AVG(`steps`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(steps)",
+                  "displayName": "Avg daily steps"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg daily steps"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_sleep",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "avg(sleep_hours)",
+                      "expression": "AVG(`sleep_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(sleep_hours)",
+                  "displayName": "Avg sleep (h)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg sleep (h)"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_rhr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "avg(resting_hr)",
+                      "expression": "AVG(`resting_hr`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(resting_hr)",
+                  "displayName": "Avg resting HR"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg resting HR"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_sit",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "avg(longest_sitting_min)",
+                      "expression": "AVG(`longest_sitting_min`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(longest_sitting_min)",
+                  "displayName": "Avg longest sitting (min)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg longest sitting (min)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_active",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "avg(active_hours)",
+                      "expression": "AVG(`active_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(active_hours)",
+                  "displayName": "Avg active hours"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg active hours"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_work",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "sum(workouts)",
+                      "expression": "SUM(`workouts`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(workouts)",
+                  "displayName": "Workouts"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Workouts"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "steps",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "sum(steps)",
+                      "expression": "SUM(`steps`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "sum(steps)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Steps per day"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Steps per day"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "sleep",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "sum(sleep_hours)",
+                      "expression": "SUM(`sleep_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "sum(sleep_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Sleep hours per night"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sleep hours per night"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 5,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "rhr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(resting_hr)",
+                      "expression": "AVG(`resting_hr`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(resting_hr)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Resting heart rate"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Resting heart rate"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "sit",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "max(longest_sitting_min)",
+                      "expression": "MAX(`longest_sitting_min`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "max(longest_sitting_min)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Longest sitting stretch (min)"
+                },
+                "color": {
+                  "value": "#f47230"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Longest sitting stretch (min)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 11,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "hours",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "hourly",
+                  "fields": [
+                    {
+                      "name": "hour",
+                      "expression": "`hour`"
+                    },
+                    {
+                      "name": "avg(steps)",
+                      "expression": "AVG(`steps`)"
+                    },
+                    {
+                      "name": "day_type",
+                      "expression": "`day_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "hour"
+                },
+                "y": {
+                  "fieldName": "avg(steps)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Average steps by hour of day"
+                },
+                "color": {
+                  "fieldName": "day_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "day_type"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Average steps by hour of day"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "stress",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(avg_stress)",
+                      "expression": "AVG(`avg_stress`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(avg_stress)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Average stress"
+                },
+                "color": {
+                  "value": "#f47230"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Average stress"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "weight",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "daily",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(weight_kg)",
+                      "expression": "AVG(`weight_kg`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(weight_kg)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Weight (kg)"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Weight (kg)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 23,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "insights",
+      "displayName": "Patterns and nudges",
+      "layout": [
+        {
+          "widget": {
+            "name": "ins_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# What the data says about you",
+                "Patterns are re-checked every day; *times confirmed* grows while a pattern holds."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "patterns_t",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "patterns",
+                  "fields": [
+                    {
+                      "name": "statement",
+                      "expression": "`statement`"
+                    },
+                    {
+                      "name": "suggestion",
+                      "expression": "`suggestion`"
+                    },
+                    {
+                      "name": "confidence",
+                      "expression": "`confidence`"
+                    },
+                    {
+                      "name": "times_confirmed",
+                      "expression": "`times_confirmed`"
+                    },
+                    {
+                      "name": "first_seen",
+                      "expression": "`first_seen`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "statement",
+                    "displayName": "statement"
+                  },
+                  {
+                    "fieldName": "suggestion",
+                    "displayName": "suggestion"
+                  },
+                  {
+                    "fieldName": "confidence",
+                    "displayName": "confidence"
+                  },
+                  {
+                    "fieldName": "times_confirmed",
+                    "displayName": "times confirmed"
+                  },
+                  {
+                    "fieldName": "first_seen",
+                    "displayName": "first seen"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Learned patterns"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "flags_t",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "flags",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "flag",
+                      "expression": "`flag`"
+                    },
+                    {
+                      "name": "severity",
+                      "expression": "`severity`"
+                    },
+                    {
+                      "name": "message",
+                      "expression": "`message`"
+                    },
+                    {
+                      "name": "suggestion",
+                      "expression": "`suggestion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local date"
+                  },
+                  {
+                    "fieldName": "flag",
+                    "displayName": "flag"
+                  },
+                  {
+                    "fieldName": "severity",
+                    "displayName": "severity"
+                  },
+                  {
+                    "fieldName": "message",
+                    "displayName": "message"
+                  },
+                  {
+                    "fieldName": "suggestion",
+                    "displayName": "suggestion"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Nudges"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "w_steps",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "weekly",
+                  "fields": [
+                    {
+                      "name": "week_start",
+                      "expression": "`week_start`"
+                    },
+                    {
+                      "name": "avg(avg_steps)",
+                      "expression": "AVG(`avg_steps`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "week_start",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "week start"
+                },
+                "y": {
+                  "fieldName": "avg(avg_steps)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Average steps per week"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Average steps per week"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 18,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "w_sleep",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "weekly",
+                  "fields": [
+                    {
+                      "name": "week_start",
+                      "expression": "`week_start`"
+                    },
+                    {
+                      "name": "avg(avg_sleep_hours)",
+                      "expression": "AVG(`avg_sleep_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "week_start",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "week start"
+                },
+                "y": {
+                  "fieldName": "avg(avg_sleep_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Average sleep per week (h)"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Average sleep per week (h)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 18,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "workouts_t",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "workouts",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "exercise",
+                      "expression": "`exercise`"
+                    },
+                    {
+                      "name": "duration_min",
+                      "expression": "`duration_min`"
+                    },
+                    {
+                      "name": "calories",
+                      "expression": "`calories`"
+                    },
+                    {
+                      "name": "avg_hr",
+                      "expression": "`avg_hr`"
+                    },
+                    {
+                      "name": "hard_min",
+                      "expression": "`hard_min`"
+                    },
+                    {
+                      "name": "hr_drop_1min",
+                      "expression": "`hr_drop_1min`"
+                    },
+                    {
+                      "name": "sleep_hours_after",
+                      "expression": "`sleep_hours_after`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local date"
+                  },
+                  {
+                    "fieldName": "exercise",
+                    "displayName": "exercise"
+                  },
+                  {
+                    "fieldName": "duration_min",
+                    "displayName": "duration min"
+                  },
+                  {
+                    "fieldName": "calories",
+                    "displayName": "calories"
+                  },
+                  {
+                    "fieldName": "avg_hr",
+                    "displayName": "avg hr"
+                  },
+                  {
+                    "fieldName": "hard_min",
+                    "displayName": "hard min"
+                  },
+                  {
+                    "fieldName": "hr_drop_1min",
+                    "displayName": "hr drop 1min"
+                  },
+                  {
+                    "fieldName": "sleep_hours_after",
+                    "displayName": "sleep hours after"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Workouts"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 24,
+            "width": 6,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "recovery",
+      "displayName": "Recovery and stress",
+      "layout": [
+        {
+          "widget": {
+            "name": "rec_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Recovery, stress and sitting",
+                "Readiness = sleep, overnight heart-rate dip, resting heart rate vs your usual, sleep debt. Hourly stress and sitting use generated minute data until the full export is loaded."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "rec_dates",
+            "queries": [
+              {
+                "name": "f_wellness_0",
+                "query": {
+                  "datasetName": "wellness",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_hourly_ctx_1",
+                "query": {
+                  "datasetName": "hourly_ctx",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_workouts_2",
+                "query": {
+                  "datasetName": "workouts",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_meal_walks_3",
+                "query": {
+                  "datasetName": "meal_walks",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "local_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_wellness_0"
+                  },
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_hourly_ctx_1"
+                  },
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_workouts_2"
+                  },
+                  {
+                    "fieldName": "local_date",
+                    "displayName": "local_date",
+                    "queryName": "f_meal_walks_3"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dates"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "nudges_t",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "nudges",
+                  "fields": [
+                    {
+                      "name": "time_hint",
+                      "expression": "`time_hint`"
+                    },
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    },
+                    {
+                      "name": "message",
+                      "expression": "`message`"
+                    },
+                    {
+                      "name": "reason",
+                      "expression": "`reason`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "time_hint",
+                    "displayName": "time hint"
+                  },
+                  {
+                    "fieldName": "category",
+                    "displayName": "category"
+                  },
+                  {
+                    "fieldName": "message",
+                    "displayName": "message"
+                  },
+                  {
+                    "fieldName": "reason",
+                    "displayName": "reason"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Nudges for today"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "ready",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "wellness",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(readiness_score)",
+                      "expression": "AVG(`readiness_score`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(readiness_score)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Morning readiness (0-100)"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Morning readiness (0-100)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "well",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "wellness",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(wellness_score)",
+                      "expression": "AVG(`wellness_score`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(wellness_score)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Daily wellness score (0-100)"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Daily wellness score (0-100)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 7,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "stress_hour",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "hourly_ctx",
+                  "fields": [
+                    {
+                      "name": "hour",
+                      "expression": "`hour`"
+                    },
+                    {
+                      "name": "avg(avg_stress)",
+                      "expression": "AVG(`avg_stress`)"
+                    },
+                    {
+                      "name": "day_type",
+                      "expression": "`day_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "hour"
+                },
+                "y": {
+                  "fieldName": "avg(avg_stress)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Stress by hour of day"
+                },
+                "color": {
+                  "fieldName": "day_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "day_type"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stress by hour of day"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "sit_hour",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "hourly_ctx",
+                  "fields": [
+                    {
+                      "name": "hour",
+                      "expression": "`hour`"
+                    },
+                    {
+                      "name": "avg(sedentary_min)",
+                      "expression": "AVG(`sedentary_min`)"
+                    },
+                    {
+                      "name": "day_type",
+                      "expression": "`day_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "hour"
+                },
+                "y": {
+                  "fieldName": "avg(sedentary_min)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Sitting minutes per hour"
+                },
+                "color": {
+                  "fieldName": "day_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "day_type"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sitting minutes per hour"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "hard",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "workouts",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "sum(hard_min)",
+                      "expression": "SUM(`hard_min`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "sum(hard_min)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Minutes in heart-rate zones 4-5"
+                },
+                "color": {
+                  "value": "#f47230"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Minutes in heart-rate zones 4-5"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "recov",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "workouts",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(hr_drop_1min)",
+                      "expression": "AVG(`hr_drop_1min`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(hr_drop_1min)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Heart-rate drop 1 min after workouts (higher = fitter)"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Heart-rate drop 1 min after workouts (higher = fitter)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 19,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "meal",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "meal_walks",
+                  "fields": [
+                    {
+                      "name": "after_meal",
+                      "expression": "`after_meal`"
+                    },
+                    {
+                      "name": "avg(avg_stress_1_3h)",
+                      "expression": "AVG(`avg_stress_1_3h`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "after_meal",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "after meal"
+                },
+                "y": {
+                  "fieldName": "avg(avg_stress_1_3h)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Stress 1-3 h after meals"
+                },
+                "color": {
+                  "value": "#257de0"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stress 1-3 h after meals"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 25,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "debt",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "wellness",
+                  "fields": [
+                    {
+                      "name": "local_date",
+                      "expression": "`local_date`"
+                    },
+                    {
+                      "name": "avg(sleep_debt_7d_hours)",
+                      "expression": "AVG(`sleep_debt_7d_hours`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "local_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "local date"
+                },
+                "y": {
+                  "fieldName": "avg(sleep_debt_7d_hours)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Sleep debt, last 7 nights (h)"
+                },
+                "color": {
+                  "value": "#f47230"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sleep debt, last 7 nights (h)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 25,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ]
+}

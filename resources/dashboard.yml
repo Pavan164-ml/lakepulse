@@ -1,0 +1,6 @@
+resources:
+  dashboards:
+    pulselake_dashboard:
+      display_name: PulseLake health
+      file_path: ../dashboards/pulselake_health.lvdash.json
+      warehouse_id: ${var.warehouse_id}

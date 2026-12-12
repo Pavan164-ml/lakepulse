@@ -1,0 +1,28 @@
+# Unit tests on synthetic data, plus a guard that no real health data or secrets are committed.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Data guard
+        run: python scripts/check_no_real_data.py
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Tests
+        run: pytest -q

@@ -1,0 +1,8 @@
+# Local pipeline runs on your laptop (scripts/run_local.py). Use a separate virtual env:
+# dbt-spark's session mode needs pyspark 3.5. Needs Java 17+.
+dbt-core>=1.10,<1.11
+dbt-spark[session]>=1.9,<1.10
+pyspark>=3.5,<3.6
+pandas>=2.0
+pyyaml>=6.0
+setuptools        # pyspark 3.5 on Python 3.12+ needs distutils from here
