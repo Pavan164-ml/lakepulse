@@ -28,17 +28,19 @@
         <activity
             android:name=".MainActivity"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Android 13 and lower: Health Connect shows this screen as the privacy explanation -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
 
-        <activity android:name=".HabitsActivity" android:exported="false" />
+        <!-- The app opens straight to today's ticks; settings and sync are one tap away -->
+        <activity android:name=".HabitsActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- Android 14+: the same explanation, opened from the system's health permissions screen -->
         <activity-alias
