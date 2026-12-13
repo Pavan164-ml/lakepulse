@@ -40,7 +40,7 @@
 
         <!-- Android 14+: the same explanation, opened from the system's health permissions screen -->
         <activity-alias
-            android:name="ViewPermissionUsageActivity"
+            android:name=".ViewPermissionUsageActivity"
             android:exported="true"
             android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
             android:targetActivity=".MainActivity">

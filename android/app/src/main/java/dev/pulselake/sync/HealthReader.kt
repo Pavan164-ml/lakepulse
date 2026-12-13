@@ -48,9 +48,11 @@ class HealthReader(context: Context) {
         val lines = mutableListOf<String>()
         for (type in TYPES) {
             var page: String? = null
+            @Suppress("UNCHECKED_CAST")
+            val recordType = type as KClass<Record>
             do {
                 val resp = client.readRecords(
-                    ReadRecordsRequest(type, TimeRangeFilter.between(from, to), pageSize = 1000, pageToken = page)
+                    ReadRecordsRequest(recordType, TimeRangeFilter.between(from, to), pageSize = 1000, pageToken = page)
                 )
                 resp.records.forEach { lines += flatten(it) }
                 page = resp.pageToken

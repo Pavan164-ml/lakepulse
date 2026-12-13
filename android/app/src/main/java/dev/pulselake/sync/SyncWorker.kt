@@ -48,8 +48,8 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 Uploader(settings).upload("$day/hc_$stamp.ndjson", (lines.joinToString("\n") + "\n").toByteArray())
             }
             settings.lastSyncMillis = now.toEpochMilli()
-            settings.lastStatus = "Synced ${lines.size} records at ${DateTimeFormatter.ofPattern("dd MMM HH:mm")
-                .withZone(ZoneId.systemDefault()).format(now)}"
+            val shown = DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneId.systemDefault()).format(now)
+            settings.lastStatus = "Synced ${lines.size} records at $shown"
             Result.success()
         } catch (e: SecurityException) {
             // Reading in the background needs the background-read permission (Android 14+).

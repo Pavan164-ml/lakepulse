@@ -312,7 +312,8 @@ def replay_day(ctx: ToolContext, date: str | None = None, **_) -> dict:
         f"""SELECT steps, sleep_hours, active_hours, longest_sitting_min, workouts, avg_stress, resting_hr,
                    synthetic_parts FROM {ctx.cfg.table('gold_daily_health')} WHERE local_date = :d""", {"d": day})
     rows = [{"part": "totals", **t} for t in totals] + [{"part": "event", **e} for e in events]
-    note = f"Hourly steps: {', '.join(f'{h['hour']}:00 {h['steps']}' for h in hours if h.get('steps'))}" if hours else None
+    parts = [f"{h['hour']}:00 {h['steps']}" for h in hours if h.get("steps")]
+    note = f"Hourly steps: {', '.join(parts)}" if hours else None
     if not totals:
         note = f"No data for {day}."
     res = _result(rows + [{"part": "hour", **h} for h in hours], 

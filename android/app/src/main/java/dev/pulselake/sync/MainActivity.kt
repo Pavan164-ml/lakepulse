@@ -25,7 +25,7 @@ class MainActivity : AppCompatActivity() {
 
     private val permissionContract: ActivityResultContract<Set<String>, Set<String>> =
         PermissionController.createRequestPermissionResultContract()
-    private val requestPermissions = registerForActivityResult(permissionContract) { granted ->
+    private val permissionLauncher = registerForActivityResult(permissionContract) { granted ->
         val missing = HealthReader.PERMISSIONS - granted
         toast(if (missing.isEmpty()) "Health Connect access granted" else "Some permissions were not granted")
         refresh()
@@ -76,7 +76,7 @@ class MainActivity : AppCompatActivity() {
             text = "Grant Health Connect access"
             setOnClickListener {
                 if (!HealthReader.available(this@MainActivity)) toast("Install or update Health Connect first")
-                else requestPermissions.launch(HealthReader.PERMISSIONS + HealthReader.BACKGROUND_READ)
+                else permissionLauncher.launch(HealthReader.PERMISSIONS + HealthReader.BACKGROUND_READ)
             }
         })
         col.addView(Button(this).apply {
