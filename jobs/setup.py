@@ -23,7 +23,7 @@ def main() -> None:
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {cat}.{sch} COMMENT 'PulseLake: health part of the Personal OS'")
     for vol in (cfg["storage"]["raw_volume"], cfg["storage"]["reports_volume"]):
         spark.sql(f"CREATE VOLUME IF NOT EXISTS {cat}.{sch}.{vol}")
-    for key in ("samsung_export_dir", "health_connect_dir", "manual_dir"):
+    for key in ("samsung_export_dir", "health_connect_dir", "manual_dir", "habits_dir"):
         path = cfg.raw_path(key)
         os.makedirs(path, exist_ok=True)  # volumes are mounted as files on serverless
         print("folder ready:", path)
