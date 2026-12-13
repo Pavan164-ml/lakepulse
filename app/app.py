@@ -21,6 +21,7 @@ import streamlit as st
 
 import backend as be
 from pulselake.agent.insights import focus_cards
+from pulselake.analytics.flags import class_goal_progress
 from pulselake.ingest import manual
 from pulselake.memory.base import KINDS, Memory
 
@@ -165,6 +166,21 @@ if page == "Ask":
 # ------------------------------------------------------------------ Today
 if page == "Today":
     end = latest_day()
+    # weekly class goals: progress so far this week (Monday to today)
+    try:
+        monday = be.today() - dt.timedelta(days=be.today().weekday())
+        wk = q(f"SELECT local_date, exercise_code, code_source FROM {be.cfg().table('gold_workout_summary')} "
+               "WHERE local_date >= :s", {"s": monday})
+        goals = class_goal_progress(wk, be.cfg(), monday)
+    except Exception:
+        goals = []
+    if goals:
+        st.markdown(f"##### Classes this week (from {monday:%a %d %b})")
+        for col, g in zip(st.columns(len(goals)), goals):
+            col.metric(g["name"], f"{g['done']} of {g['per_week']}",
+                       "goal met" if g["done"] >= g["per_week"] else f"{g['per_week'] - g['done']} to go",
+                       delta_color="normal" if g["done"] >= g["per_week"] else "off")
+            col.progress(min(g["done"] / g["per_week"], 1.0))
     day = st.date_input("Day", value=end, max_value=end, key="replay_day")
     try:
         well = q(f"SELECT * FROM {be.cfg().table('gold_wellness_daily')} WHERE local_date = :d", {"d": day})

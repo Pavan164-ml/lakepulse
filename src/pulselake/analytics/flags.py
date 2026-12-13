@@ -161,28 +161,34 @@ def weekly_flags(weekly: pd.DataFrame, cfg) -> pd.DataFrame:
     return frame
 
 
+def class_goal_progress(workouts: pd.DataFrame | None, cfg, week_start) -> list[dict]:
+    """Classes done in the week starting ``week_start`` for each class goal that has workout codes set."""
+    out = []
+    w = workouts if workouts is not None else pd.DataFrame(columns=["local_date", "exercise_code", "code_source"])
+    dates = pd.to_datetime(w["local_date"])
+    in_week = ((dates >= pd.Timestamp(week_start)) & (dates < pd.Timestamp(week_start) + pd.Timedelta(days=7))).tolist()
+    key = list(zip(w["code_source"].astype(str), w["exercise_code"].astype(str)))
+    for c in cfg["goals"].get("class_goals") or []:
+        if not (c.get("samsung") or c.get("health_connect")):
+            continue  # no codes yet: the goal stays off
+        codes = {("samsung", str(x)) for x in c.get("samsung") or []} |                 {("health_connect", str(x)) for x in c.get("health_connect") or []}
+        out.append({"name": c["name"], "per_week": c["per_week"],
+                    "done": sum(k in codes for k, hit in zip(key, in_week) if hit)})
+    return out
+
+
 def class_goal_flags(workouts: pd.DataFrame | None, cfg, today) -> pd.DataFrame:
     """One flag per complete week (Mon-Sun) where a class goal in ``goals.class_goals`` was missed."""
-    g = cfg["goals"]
-    goals = [c for c in g.get("class_goals") or [] if c.get("samsung") or c.get("health_connect")]
-    since = g.get("class_goals_since")
+    since = cfg["goals"].get("class_goals_since")
     out: list[Flag] = []
-    if goals and since:
-        w = workouts if workouts is not None else pd.DataFrame(columns=["local_date", "exercise_code", "code_source"])
-        dates = pd.to_datetime(w["local_date"])
-        week = (dates - pd.to_timedelta(dates.dt.dayofweek, unit="D")).dt.date
-        key = list(zip(w["code_source"].astype(str), w["exercise_code"].astype(str)))
+    if since:
         start = pd.Timestamp(since).date()
         start -= pd.Timedelta(days=start.weekday())
         for ws in pd.date_range(start, pd.Timestamp(today) - pd.Timedelta(days=7), freq="7D").date:
-            in_week = week == ws
-            for c in goals:
-                codes = {("samsung", str(x)) for x in c.get("samsung") or []} | \
-                        {("health_connect", str(x)) for x in c.get("health_connect") or []}
-                n = int(sum(k in codes for k, hit in zip(key, in_week) if hit))
-                if n < c["per_week"]:
-                    out.append(Flag(ws, "class_goal_missed", "activity", "low", float(n), float(c["per_week"]),
-                                    f"{n} {c['name']} classes this week against your goal of {c['per_week']}.",
+            for c in class_goal_progress(workouts, cfg, ws):
+                if c["done"] < c["per_week"]:
+                    out.append(Flag(ws, "class_goal_missed", "activity", "low", float(c["done"]), float(c["per_week"]),
+                                    f"{c['done']} {c['name']} classes this week against your goal of {c['per_week']}.",
                                     f"Book next week's {c['name']} classes now so they're in the calendar."))
     frame = pd.DataFrame([asdict(f) for f in out], columns=FLAG_COLUMNS)
     if not frame.empty:

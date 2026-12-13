@@ -65,3 +65,12 @@ def test_every_tool_has_a_spec():
     for spec_tool in ("get_hourly_pattern", "get_workouts", "get_body_trend", "get_nutrition", "get_anomalies",
                       "get_alerts", "replay_day", "get_readiness", "get_nudges"):
         assert spec_tool in names
+
+
+def test_workouts_exclude_walks_unless_asked(cfg, fake_sql, today):
+    sql = fake_sql({"gold_workout_summary": []})
+    ctx = tools.ToolContext(sql, cfg, None, today)
+    tools.call(ctx, "get_workouts", {})
+    assert "exercise <> 'walking'" in sql.queries[-1]
+    tools.call(ctx, "get_workouts", {"include_walks": True})
+    assert "walking" not in sql.queries[-1]

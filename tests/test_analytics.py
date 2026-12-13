@@ -43,6 +43,15 @@ def test_class_goal_flags_count_codes_per_complete_week():
     assert f["value"].iloc[0] == 1 and "Dance" in f["message"].iloc[0]
 
 
+def test_class_goal_progress_counts_this_week_and_skips_goals_without_codes():
+    cfg = {"goals": {"class_goals": [
+        {"name": "Dance", "per_week": 2, "samsung": [8002], "health_connect": []},
+        {"name": "HRX", "per_week": 3, "samsung": [], "health_connect": []}]}}
+    w = pd.DataFrame({"local_date": [dt.date(2026, 12, 13), dt.date(2026, 12, 14), dt.date(2026, 12, 16)],
+                      "exercise_code": ["8002", "8002", "1001"], "code_source": ["samsung"] * 3})
+    assert flags.class_goal_progress(w, cfg, dt.date(2026, 12, 14)) == [{"name": "Dance", "per_week": 2, "done": 1}]
+
+
 def test_water_flag_skips_unlogged_days(daily, cfg):
     d = daily.copy()
     d["water_ml"] = None
