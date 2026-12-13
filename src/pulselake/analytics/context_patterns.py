@@ -217,7 +217,58 @@ def sleep_rhythm(daily: pd.DataFrame, cfg, end, days) -> list[Pattern]:
     return out
 
 
-def mine_context(daily, hourly, meals, workouts, cfg, today: date | None = None) -> list[Pattern]:
+def walk_timing(walks: pd.DataFrame, daily: pd.DataFrame, cfg, end, days) -> list[Pattern]:
+    """When you usually walk, and how the night after an evening walk compares with one without."""
+    p = cfg["patterns"]
+    if walks is None or walks.empty:
+        return []
+    w = _recent(walks, "local_date", end, days)
+    w = w[w["minutes"] >= 10]
+    out: list[Pattern] = []
+    for is_weekend, label in ((False, "weekdays"), (True, "weekends")):
+        part = w[w["is_weekend"].fillna(False).astype(bool) == is_weekend]
+        n_days = part["local_date"].nunique()
+        if n_days < p["min_samples"]:
+            continue
+        by_hour = part.groupby("start_hour")["local_date"].nunique().sort_values(ascending=False)
+        peak = int(by_hour.index[0])
+        # the busiest hour plus the next one counts as the usual window
+        window = part[part["start_hour"].isin([peak, peak + 1])]["local_date"].nunique()
+        all_days = pd.to_datetime(daily["local_date"])
+        all_days = all_days[all_days > end - pd.Timedelta(days=days)]
+        total = int(((all_days.dt.day_of_week >= 5) == is_weekend).sum())
+        share = window / total * 100 if total else 0
+        if share >= 25:
+            out.append(Pattern(
+                f"walk_window_{label}", "walk_timing",
+                f"On {label} you usually walk around {_h(peak)}-{_h(peak + 2)}: on {window} of {total} days "
+                f"({share:.0f}%).",
+                f"Walks of 10+ minutes (recorded or found in your step counts), last {days} days.",
+                round(share, 1), _confidence(total, share, p["min_samples"]), int(total),
+                f"If it gets to {_h(peak + 1)} and you haven't walked, that's your cue.", uses_synthetic=_syn(part)))
+    # night after an evening walk (sleep belongs to the day you wake up, so the next day's row)
+    d = _recent(daily, "local_date", end, days)
+    d["local_date"] = pd.to_datetime(d["local_date"]).dt.date
+    evening = set(pd.to_datetime(w[w["start_hour"].between(16, 21)]["local_date"]).dt.date)
+    sleep = d.set_index("local_date")["sleep_hours"].dropna()
+    yes = [sleep[x + pd.Timedelta(days=1)] for x in evening if x + pd.Timedelta(days=1) in sleep.index]
+    no = [v for day, v in sleep.items() if day - pd.Timedelta(days=1) not in evening]
+    if len(yes) >= p["min_samples"] and len(no) >= p["min_samples"]:
+        eff = _pct(float(np.mean(yes)), float(np.mean(no)))
+        if abs(eff) >= p["min_effect_pct"] / 2:
+            n = len(yes) + len(no)
+            out.append(Pattern(
+                "walk_evening_sleep", "walk_timing",
+                f"The night after an evening walk (16:00-22:00) you sleep {np.mean(yes):.1f} h vs {np.mean(no):.1f} h "
+                f"without one.", f"{len(yes)} nights after an evening walk vs {len(no)} without.",
+                round(eff, 1), _confidence(n, eff, p["min_samples"]), n,
+                "An evening walk tends to go with longer sleep for you; it may be worth protecting."
+                if eff > 0 else "No sleep benefit from evening walks in your data so far.",
+                uses_synthetic=_syn(w)))
+    return out
+
+
+def mine_context(daily, hourly, meals, workouts, cfg, today: date | None = None, walks=None) -> list[Pattern]:
     days = cfg["patterns"]["lookback_days"]
     end = pd.to_datetime(daily["local_date"]).max() if daily is not None and not daily.empty else None
     if end is None or pd.isna(end):
@@ -230,6 +281,7 @@ def mine_context(daily, hourly, meals, workouts, cfg, today: date | None = None)
     found += meal_walks(meals, cfg, end, days)
     found += workout_fitness(workouts, cfg, end, max(days, 180))
     found += sleep_rhythm(daily, cfg, end, days)
+    found += walk_timing(walks, daily, cfg, end, days)
     for pat in found:
         pat.computed_on = today or date.today()
     return found

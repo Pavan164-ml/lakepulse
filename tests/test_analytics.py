@@ -52,6 +52,22 @@ def test_class_goal_progress_counts_this_week_and_skips_goals_without_codes():
     assert flags.class_goal_progress(w, cfg, dt.date(2026, 12, 14)) == [{"name": "Dance", "per_week": 2, "done": 1}]
 
 
+def test_walk_timing_finds_usual_window_and_evening_sleep_effect(daily, cfg):
+    d = daily.copy()
+    d["local_date"] = pd.to_datetime(d["local_date"]).dt.date
+    days = sorted(d["local_date"])[-60:]
+    walk_days = [x for x in days if pd.Timestamp(x).dayofweek < 5 and x.toordinal() % 3 != 0]
+    walks = pd.DataFrame({"local_date": walk_days, "start_hour": 19, "minutes": 25.0, "is_weekend": False})
+    d["sleep_hours"] = 6.5
+    for x in walk_days:  # planted effect: the night after a walk is longer
+        nxt = x + dt.timedelta(days=1)
+        d.loc[d["local_date"] == nxt, "sleep_hours"] = 7.8
+    found = {p.pattern_id: p for p in context_patterns.walk_timing(walks, d, cfg, pd.Timestamp(days[-1]), 90)}
+    assert "walk_window_weekdays" in found and "19:00" in found["walk_window_weekdays"].statement
+    assert found["walk_evening_sleep"].effect_pct > 0
+    assert context_patterns.walk_timing(walks.iloc[0:0], d, cfg, pd.Timestamp(days[-1]), 90) == []
+
+
 def test_water_flag_skips_unlogged_days(daily, cfg):
     d = daily.copy()
     d["water_ml"] = None

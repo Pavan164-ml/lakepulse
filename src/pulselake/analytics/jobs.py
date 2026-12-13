@@ -77,6 +77,7 @@ def run(spark, cfg: Config, today: date | None = None) -> dict:
     hourly_compat = _read(spark, cfg, "gold_hourly_activity")
     hourly = _opt(spark, cfg, "gold_hourly_summary")
     meals = _opt(spark, cfg, "gold_meal_walks")
+    walks = _opt(spark, cfg, "gold_walks")
     workouts = _opt(spark, cfg, "gold_workout_summary")
     wellness = _opt(spark, cfg, "gold_wellness_daily")
     baseline = _opt(spark, cfg, "gold_metric_baseline")
@@ -93,7 +94,7 @@ def run(spark, cfg: Config, today: date | None = None) -> dict:
     print(f"[analytics] gold_health_flags      {len(f):>6} rows")
 
     found = pattern_mining.mine(daily, hourly_compat, cfg, today=today)
-    found += context_patterns.mine_context(daily, hourly, meals, workouts, cfg, today=today)
+    found += context_patterns.mine_context(daily, hourly, meals, workouts, cfg, today=today, walks=walks)
     name = cfg.table("gold_patterns")
     existing = spark.table(name).toPandas() if table_exists(spark, name) else None
     merged = pattern_mining.merge_history(existing, found, today)

@@ -44,7 +44,7 @@ DAILY_METRICS = {
 }
 # The free SQL tool may read these. Minute-level tables are left out on purpose: tools return aggregates.
 READABLE_TABLES = {"gold_daily_health", "gold_weekly_health", "gold_hourly_summary", "gold_hourly_activity",
-                   "gold_workout_summary", "gold_workouts", "gold_health_flags", "gold_patterns", "gold_nudges",
+                   "gold_workout_summary", "gold_workouts", "gold_walks", "gold_health_flags", "gold_patterns", "gold_nudges",
                    "gold_wellness_daily", "gold_metric_baseline", "gold_day_timeline", "gold_meal_walks",
                    "gold_sedentary_blocks", "gold_overnight_hr", "gold_correlations",
                    "silver_sleep_sessions", "silver_exercise", "silver_body", "silver_nutrition", "silver_water"}
@@ -198,6 +198,20 @@ def get_workouts(ctx: ToolContext, include_walks: bool = False, **args) -> dict:
             ORDER BY start_local""", {"s": start, "e": end})
     return _result(rows, {"type": "bar", "x": "local_date", "y": ["duration_min"], "color": "exercise",
                           "title": "Workout minutes"})
+
+
+@tool("get_walks", "Walks in a date range: when they happened (weekday, hour, daypart), minutes, steps, cadence, "
+      "heart rate and whether it followed a meal. Includes walks the watch did not record, found from step "
+      "counts. Use for 'when do I usually walk', 'did I walk after dinner'. Defaults to the last 30 days.",
+      {"start_date": {"type": "string"}, "end_date": {"type": "string"}})
+def get_walks(ctx: ToolContext, **args) -> dict:
+    start, end = _range(ctx, args, days=30)
+    rows = ctx.sql.query(
+        f"""SELECT local_date, start_local, weekday, daypart, minutes, steps, cadence_spm, avg_hr, recorded,
+                   after_meal, is_synthetic
+            FROM {ctx.cfg.table('gold_walks')} WHERE local_date BETWEEN :s AND :e ORDER BY start_local""",
+        {"s": start, "e": end})
+    return _result(rows)
 
 
 @tool("get_class_goal_progress", "Progress on the weekly class goals (e.g. dance 2 a week, HRX 3 a week) for "

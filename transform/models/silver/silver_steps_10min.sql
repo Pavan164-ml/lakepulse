@@ -11,7 +11,7 @@ bins as (
         from days) x
 ),
 local as (
-  select *, {{ ms_local('mStartTime') }} as start_local from bins where mStepCount is not null
+  select *, {{ ms_local('mStartTime') }} as start_local from bins where mStepCount is not null and mStartTime > 0  -- a few bins carry no start time (1970)
 ),
 best as (
   select *, dense_rank() over (partition by to_date(start_local) order by day_steps desc, parent_datauuid) as rk

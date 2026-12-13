@@ -28,6 +28,11 @@ models:
     columns:
       - name: session_id
         tests: [unique, not_null]
+  - name: gold_walks
+    description: One row per walk (recorded by the watch or found in the 10-minute step counts) with minutes, steps, cadence, heart rate, after-meal flag, weekday and daypart. No location.
+    columns:
+      - name: walk_id
+        tests: [unique, not_null]
   - name: gold_weekly_health
     description: One row per week (Monday start) with changes against the previous 4 weeks.
     columns:
