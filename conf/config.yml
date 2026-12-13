@@ -75,6 +75,9 @@ goals:
   height_cm: 169                # from the Samsung export (Feb 2025); BMI for weigh-ins logged before that
   max_resting_hr: null
 
+ops:
+  daily_minutes_budget: 0       # 0 = no limit; set it to skip optional steps once a day's job time passes this
+
 thresholds:
   # Wellness nudges, not medical thresholds.
   active_hour_min_steps: 250            # an hour with fewer steps counts as inactive

@@ -20,3 +20,10 @@ def test_statements_reject_injection(cfg):
         forget.statements({"t": {"local_date"}}, cfg, metric="x'; drop table y; --")
     with pytest.raises(ValueError):
         forget.statements({"t": {"local_date"}}, cfg, start="2026-01-01' or 1=1")
+
+
+def test_over_budget_only_when_a_budget_is_set(cfg):
+    from pulselake import ops
+    assert not ops.over_budget(10_000, cfg)  # default: no limit
+    cfg.data.setdefault("ops", {})["daily_minutes_budget"] = 30
+    assert ops.over_budget(31 * 60, cfg) and not ops.over_budget(29 * 60, cfg)

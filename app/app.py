@@ -105,6 +105,12 @@ with st.sidebar:
         st.caption(_note)
     except Exception as exc:  # noqa: BLE001
         st.caption(f"Memory unavailable: {type(exc).__name__}")
+    try:
+        _used = q(f"SELECT round(sum(seconds) / 60, 1) AS m FROM {be.cfg().table('job_runs')} "
+                  "WHERE started_at >= current_timestamp() - INTERVAL 7 DAYS")["m"].iloc[0]
+        st.caption(f"Job time, last 7 days: {_used or 0} min")
+    except Exception:
+        pass  # job_runs appears after the first logged daily run
     if st.button("New conversation", width="stretch"):
         st.session_state.cid = uuid.uuid4().hex[:12]
         st.session_state.chat = []

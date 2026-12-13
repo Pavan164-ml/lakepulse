@@ -9,6 +9,7 @@ from _bootstrap import add_src  # noqa: E402
 add_src()
 
 from pulselake.config import parse_job_args  # noqa: E402
+from pulselake.ops import logged  # noqa: E402
 from pulselake.pipeline import run_all  # noqa: E402
 from pulselake.spark_utils import get_spark  # noqa: E402
 
@@ -16,9 +17,7 @@ if __name__ == "__main__":
     cfg, extra = parse_job_args()
     step = str(extra.get("step", "ingest")).lower()
     spark = get_spark()
-    if step == "ingest":
-        print(run_all.ingest(spark, cfg))
-    elif step == "analytics":
-        print(run_all.analytics(spark, cfg))
-    else:
+    if step not in ("ingest", "analytics"):
         raise SystemExit(f"unknown --step {step!r}; use ingest or analytics")
+    with logged(spark, cfg, "daily", step):
+        print(run_all.ingest(spark, cfg) if step == "ingest" else run_all.analytics(spark, cfg))
