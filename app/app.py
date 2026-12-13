@@ -122,20 +122,19 @@ with st.sidebar:
 st.session_state.setdefault("cid", uuid.uuid4().hex[:12])
 st.session_state.setdefault("chat", [])
 
-ask, today_tab, overview, insights, log, reports = st.tabs(
-    ["Ask", "Today", "Overview", "Insights", "Log weight", "Reports"])
+# A page switch instead of st.tabs: st.chat_input only pins to the window bottom outside tabs.
+PAGES = ["Ask", "Today", "Overview", "Insights", "Log weight", "Reports"]
+page = st.segmented_control("Page", PAGES, default="Ask", key="page", label_visibility="collapsed") or "Ask"
 
 # ------------------------------------------------------------------ Ask
-with ask:
+if page == "Ask":
     if not st.session_state.chat:
         st.markdown(f"#### Hi {be.user_name()}, what would you like to know?")
         cols = st.columns(len(SUGGESTED))
         for col, text in zip(cols, SUGGESTED):
             if col.button(text, width="stretch"):
                 st.session_state.pending = text
-    # messages scroll inside a fixed-height panel so the input below stays in view
-    # (st.chat_input only pins to the window bottom outside tabs)
-    panel = st.container(height=620, border=False) if st.session_state.chat else st.container()
+    panel = st.container()
     for m in st.session_state.chat:
         with panel.chat_message(m["role"], avatar=AVATARS.get(m["role"])):
             st.markdown(m["content"])
@@ -164,7 +163,7 @@ with ask:
                     st.error(f"Something went wrong talking to the model or the warehouse: {exc}")
 
 # ------------------------------------------------------------------ Today
-with today_tab:
+if page == "Today":
     end = latest_day()
     day = st.date_input("Day", value=end, max_value=end, key="replay_day")
     try:
@@ -233,7 +232,7 @@ with today_tab:
             st.dataframe(ev.drop(columns=["shown"], errors="ignore"), width="stretch", hide_index=True)
 
 # ------------------------------------------------------------------ Overview
-with overview:
+if page == "Overview":
     g = be.cfg()["goals"]
     span = st.segmented_control("Period", ["7 days", "30 days", "90 days", "1 year"], default="30 days")
     days = {"7 days": 7, "30 days": 30, "90 days": 90, "1 year": 365}[span or "30 days"]
@@ -315,7 +314,7 @@ with overview:
             st.dataframe(df, width="stretch", hide_index=True)
 
 # ------------------------------------------------------------------ Insights
-with insights:
+if page == "Insights":
     a, b = st.columns([3, 2])
     with a:
         st.markdown("##### Patterns learned from your history")
@@ -362,7 +361,7 @@ with insights:
                 st.rerun()
 
 # ------------------------------------------------------------------ Log weight
-with log:
+if page == "Log weight":
     st.markdown("##### Log your weight")
     st.caption("Saved to your raw data volume; it shows up in charts after the next daily pipeline run. "
                "Weight logged in Samsung Health arrives through the phone sync or export instead.")
@@ -380,7 +379,7 @@ with log:
             st.caption(path)
 
 # ------------------------------------------------------------------ Reports
-with reports:
+if page == "Reports":
     st.markdown("##### Weekly reports")
     st.caption("A new PDF is made every Monday morning by the weekly report job.")
     files = be.list_reports()
