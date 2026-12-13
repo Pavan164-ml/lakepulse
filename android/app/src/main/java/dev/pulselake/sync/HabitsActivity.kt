@@ -1,78 +1,142 @@
 package dev.pulselake.sync
 
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
-import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
- * Today's habits (tap to tick, long-press to undo) and a 20-second evening check-in: mood and energy 1-5
- * plus up to three optional tags from a fixed list. Works offline; ticks upload on the next sync.
+ * Today's habits as pill chips grouped like Habit Studio (core, daily, bonus): tap to tick, long-press to undo.
+ * Below them a 20-second evening check-in: mood and energy 1-5 plus up to three tags. Works offline.
  */
 class HabitsActivity : AppCompatActivity() {
+    private lateinit var store: HabitStore
+    private lateinit var p: Look.Palette
+    private lateinit var summary: TextView
+    private lateinit var bar: ProgressBar
+    private var habits: List<Habit> = emptyList()
+
+    private fun dp(v: Int) = Look.dp(this, v)
+
+    private fun text(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun label(t: String) = text(t.uppercase(), 11f, p.muted).apply {
+        letterSpacing = 0.08f; setPadding(0, dp(14), 0, dp(4))
+    }
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = Look.card(this@HabitsActivity, p)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+    }
+
+    private fun paint(chip: Chip, on: Boolean, accent: Int) {
+        chip.chipBackgroundColor = ColorStateList.valueOf(if (on) accent else p.card)
+        chip.chipStrokeColor = ColorStateList.valueOf(if (on) accent else p.stroke)
+        chip.setTextColor(if (on) Color.WHITE else p.text)
+    }
+
+    private fun chip(t: String) = Chip(this).apply {
+        text = t; isCheckable = false; chipStrokeWidth = dp(1).toFloat(); textSize = 14f
+    }
+
+    /** A row of chips where one can be picked; returns the group. */
+    private fun pickRow(labels: List<String>, accent: Int, onPick: (Int) -> Unit) = ChipGroup(this).apply {
+        val chips = labels.map { chip(it) }
+        chips.forEachIndexed { i, c ->
+            paint(c, false, accent)
+            c.setOnClickListener { chips.forEach { paint(it, false, accent) }; paint(c, true, accent); onPick(i + 1) }
+            addView(c)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val settings = Settings(this)
-        val store = HabitStore(settings)
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
-        fun title(t: String) = TextView(this).apply { text = t; textSize = 18f; setPadding(0, pad, 0, pad / 2) }
+        store = HabitStore(Settings(this))
+        p = Look.palette(this)
+        habits = store.habitsToday()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
 
-        col.addView(title("Today's habits"))
-        col.addView(TextView(this).apply { text = "Tap to tick. Long-press to undo." })
-        val habits = store.habitsToday()
+        val header = card()
+        header.addView(text("Today", 26f, p.text, bold = true))
+        header.addView(text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMM")), 14f, p.muted))
+        summary = text("", 15f, p.text).apply { setPadding(0, dp(10), 0, dp(6)) }
+        header.addView(summary)
+        bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progressTintList = ColorStateList.valueOf(Look.ACCENTS[0])
+            progressBackgroundTintList = ColorStateList.valueOf(p.stroke)
+        }
+        header.addView(bar)
+        col.addView(header)
+
+        val body = card()
+        body.addView(text("Tap to tick · long-press to undo", 13f, p.muted))
         if (habits.isEmpty()) {
-            col.addView(TextView(this).apply {
-                text = "No habit list yet. It downloads on the next sync (tap Sync now on the main screen)."
-            })
+            body.addView(text("No habit list yet. It downloads on the next sync (tap Sync now on the main screen).",
+                14f, p.text))
         }
-        for (h in habits) {
-            val b = Button(this)
-            fun paint() { b.text = (if (h.id in store.doneToday()) "✓  " else "○  ") + h.name }
-            paint()
-            b.setOnClickListener { store.set(h.id, true); paint(); HabitStore.syncSoon(this) }
-            b.setOnLongClickListener { store.set(h.id, false); paint(); HabitStore.syncSoon(this); true }
-            col.addView(b)
+        val groups = listOf("core" to "Core · the week is judged on these", "daily" to "Daily habits", "bonus" to "Bonus")
+        for ((g, title) in groups) {
+            val inGroup = habits.filter { it.group == g }
+            if (inGroup.isEmpty()) continue
+            body.addView(label(title))
+            val row = ChipGroup(this)
+            inGroup.forEachIndexed { i, h ->
+                val accent = when (g) { "core" -> Look.ACCENTS[i % 4]; "bonus" -> Look.ACCENTS[1]; else -> Look.ACCENTS[4] }
+                val c = chip(h.name)
+                paint(c, h.id in store.doneToday(), accent)
+                c.setOnClickListener { store.set(h.id, true); paint(c, true, accent); refresh(); HabitStore.syncSoon(this) }
+                c.setOnLongClickListener {
+                    store.set(h.id, false); paint(c, false, accent); refresh(); HabitStore.syncSoon(this); true
+                }
+                row.addView(c)
+            }
+            body.addView(row)
         }
+        col.addView(body)
 
-        col.addView(title("Evening check-in"))
         var mood = 0
         var energy = 0
         val tags = linkedSetOf<String>()
-
-        fun scale(label: String, onPick: (Int) -> Unit): LinearLayout {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            val buttons = (1..5).map { n ->
-                Button(this).apply { text = "$n"; alpha = 0.5f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-            }
-            buttons.forEachIndexed { i, b ->
-                b.setOnClickListener { onPick(i + 1); buttons.forEach { it.alpha = 0.5f }; b.alpha = 1f }
-                row.addView(b)
-            }
-            col.addView(TextView(this).apply { text = label })
-            return row
-        }
-        col.addView(scale("Mood (1 low, 5 great)") { mood = it })
-        col.addView(scale("Energy (1 drained, 5 energised)") { energy = it })
-
-        col.addView(TextView(this).apply { text = "Tags (optional, up to 3)" })
-        val tagRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val check = card()
+        check.addView(text("Evening check-in", 18f, p.text, bold = true))
+        check.addView(label("Mood"))
+        check.addView(pickRow(listOf("😞 1", "😕 2", "😐 3", "🙂 4", "😄 5"), Look.ACCENTS[0]) { mood = it })
+        check.addView(label("Energy"))
+        check.addView(pickRow(listOf("🪫 1", "2", "3", "4", "⚡ 5"), Look.ACCENTS[3]) { energy = it })
+        check.addView(label("Tags (optional, up to 3)"))
+        val tagRow = ChipGroup(this)
         for (t in listOf("work_stress", "social", "travel", "sick", "late_screen")) {
-            tagRow.addView(Button(this).apply {
-                text = t.replace('_', ' '); alpha = 0.5f; textSize = 11f
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-                setOnClickListener {
-                    if (t in tags) { tags.remove(t); alpha = 0.5f } else if (tags.size < 3) { tags.add(t); alpha = 1f }
-                }
-            })
+            val c = chip(t.replace('_', ' '))
+            paint(c, false, Look.ACCENTS[4])
+            c.setOnClickListener {
+                if (t in tags) { tags.remove(t); paint(c, false, Look.ACCENTS[4]) }
+                else if (tags.size < 3) { tags.add(t); paint(c, true, Look.ACCENTS[4]) }
+            }
+            tagRow.addView(c)
         }
-        col.addView(tagRow)
-        col.addView(Button(this).apply {
+        check.addView(tagRow)
+        check.addView(MaterialButton(this).apply {
             text = "Save check-in"
+            backgroundTintList = ColorStateList.valueOf(Look.ACCENTS[0])
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
             setOnClickListener {
                 if (mood == 0 || energy == 0) {
                     Toast.makeText(this@HabitsActivity, "Pick mood and energy first", Toast.LENGTH_SHORT).show()
@@ -84,7 +148,19 @@ class HabitsActivity : AppCompatActivity() {
                 finish()
             }
         })
-        col.visibility = View.VISIBLE
-        setContentView(ScrollView(this).apply { addView(col) })
+        col.addView(check)
+
+        setContentView(ScrollView(this).apply { setBackgroundColor(p.bg); addView(col) })
+        refresh()
+    }
+
+    /** Core x/y and the day score, using the same rule as Habit Studio (scored habits only). */
+    private fun refresh() {
+        val done = store.doneToday()
+        val core = habits.filter { it.group == "core" }
+        val scored = habits.filter { it.scored && it.group != "bonus" }
+        val pct = if (scored.isEmpty()) 0 else scored.count { it.id in done } * 100 / scored.size
+        summary.text = "Core ${core.count { it.id in done }}/${core.size}  ·  Day score $pct%"
+        bar.progress = pct
     }
 }

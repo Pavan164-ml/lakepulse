@@ -1,0 +1,7 @@
+# Dark theme matching the Obsidian vault (Habit Studio colours)
+[theme]
+base = "dark"
+primaryColor = "#4F7BF7"
+backgroundColor = "#1E1E1E"
+secondaryBackgroundColor = "#262626"
+textColor = "#DADADA"

@@ -15,7 +15,8 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-data class Habit(val id: String, val name: String, val weekdaysOnly: Boolean = false)
+data class Habit(val id: String, val name: String, val weekdaysOnly: Boolean = false,
+                 val group: String = "daily", val scored: Boolean = true)
 
 /**
  * Habit ticks and the evening check-in. Every action is queued as one NDJSON line on the phone (so it works
@@ -27,7 +28,8 @@ class HabitStore(private val settings: Settings) {
         val arr = JSONObject(settings.habitsJson).getJSONArray("habits")
         (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            Habit(o.getString("id"), o.optString("name", o.getString("id")), o.optBoolean("weekdays_only", false))
+            Habit(o.getString("id"), o.optString("name", o.getString("id")), o.optBoolean("weekdays_only", false),
+                  o.optString("group", "daily"), o.optBoolean("scored", true))
         }
     }.getOrDefault(emptyList())
 
