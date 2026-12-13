@@ -74,3 +74,22 @@ def test_workouts_exclude_walks_unless_asked(cfg, fake_sql, today):
     assert "exercise <> 'walking'" in sql.queries[-1]
     tools.call(ctx, "get_workouts", {"include_walks": True})
     assert "walking" not in sql.queries[-1]
+
+
+def test_habit_files_parse_and_are_marked_synthetic(tmp_path):
+    from pulselake.ingest import health_connect
+    from pulselake.synthetic import habits
+    paths = habits.generate(str(tmp_path), days=5, end=__import__("datetime").date(2026, 12, 1))
+    recs = [r for p in paths for r in health_connect.read_file(p)]
+    assert {r["type"] for r in recs} == {"habit", "checkin"}
+    assert all(r["synthetic"] for r in recs) and len({r["event_id"] for r in recs}) == len(recs)
+    (tmp_path / "bad.ndjson").write_text('not json\n{"type":"habit","event_id":"x"}\n', encoding="utf-8")
+    assert len(health_connect.read_file(str(tmp_path / "bad.ndjson"))) == 1  # the bad line is skipped
+
+
+def test_habit_and_checkin_tools_query_their_tables(cfg, fake_sql, today):
+    sql = fake_sql({"gold_habits_daily": [], "gold_checkins_daily": []})
+    ctx = tools.ToolContext(sql, cfg, None, today)
+    for name in ("get_habits", "get_habit_streaks", "get_checkins"):
+        tools.call(ctx, name, {})
+    assert "gold_habits_daily" in sql.queries[-3] and "gold_checkins_daily" in sql.queries[-1]

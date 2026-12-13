@@ -195,4 +195,5 @@ def run(spark: SparkSession, cfg: Config) -> dict:
         "samsung_json": ingest_samsung_json(spark, cfg),
         "health_connect": ingest_ndjson(spark, cfg, cfg.raw_path("health_connect_dir"), "health_connect"),
         "manual": ingest_ndjson(spark, cfg, cfg.raw_path("manual_dir"), "manual"),
+        "habits": ingest_ndjson(spark, cfg, cfg.raw_path("habits_dir"), "habits"),
     }

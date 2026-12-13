@@ -12,6 +12,7 @@ ingest:
   samsung_export_dir: samsung_export     # sub-folder of the raw volume; drop unzipped exports here
   health_connect_dir: health_connect     # the Android app uploads daily NDJSON files here
   manual_dir: manual                     # weight entries typed in the app land here
+  habits_dir: habits                     # habit ticks and evening check-ins from the phone app (NDJSON)
   default_timezone: Asia/Kolkata         # used when a record has no offset
 
 llm:

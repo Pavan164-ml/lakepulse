@@ -44,7 +44,7 @@ DAILY_METRICS = {
 }
 # The free SQL tool may read these. Minute-level tables are left out on purpose: tools return aggregates.
 READABLE_TABLES = {"gold_daily_health", "gold_weekly_health", "gold_hourly_summary", "gold_hourly_activity",
-                   "gold_workout_summary", "gold_workouts", "gold_walks", "gold_health_flags", "gold_patterns", "gold_nudges",
+                   "gold_workout_summary", "gold_workouts", "gold_walks", "gold_habits_daily", "gold_checkins_daily", "gold_health_flags", "gold_patterns", "gold_nudges",
                    "gold_wellness_daily", "gold_metric_baseline", "gold_day_timeline", "gold_meal_walks",
                    "gold_sedentary_blocks", "gold_overnight_hr", "gold_correlations",
                    "silver_sleep_sessions", "silver_exercise", "silver_body", "silver_nutrition", "silver_water"}
@@ -212,6 +212,38 @@ def get_walks(ctx: ToolContext, **args) -> dict:
             FROM {ctx.cfg.table('gold_walks')} WHERE local_date BETWEEN :s AND :e ORDER BY start_local""",
         {"s": start, "e": end})
     return _result(rows)
+
+
+@tool("get_habits", "Habit ticks by day for a date range: which habits were done (done = true) and the running "
+      "streak. Use for 'how did my habits go this week'. Defaults to the last 14 days.",
+      {"start_date": {"type": "string"}, "end_date": {"type": "string"}})
+def get_habits(ctx: ToolContext, **args) -> dict:
+    start, end = _range(ctx, args, days=14)
+    rows = ctx.sql.query(
+        f"""SELECT local_date, habit_id, done, streak, is_synthetic FROM {ctx.cfg.table('gold_habits_daily')}
+            WHERE local_date BETWEEN :s AND :e ORDER BY local_date, habit_id""", {"s": start, "e": end})
+    return _result(rows)
+
+
+@tool("get_habit_streaks", "Current streak and completion rate (last 30 days) for each habit.", {})
+def get_habit_streaks(ctx: ToolContext, **_) -> dict:
+    rows = ctx.sql.query(
+        f"""SELECT habit_id, max_by(streak, local_date) AS latest_streak, max(streak) AS best_streak,
+                   round(100.0 * sum(CASE WHEN done THEN 1 ELSE 0 END) / 30, 0) AS pct_days_done_30d,
+                   max(local_date) AS last_event, bool_or(is_synthetic) AS is_synthetic
+            FROM {ctx.cfg.table('gold_habits_daily')} WHERE local_date > date_sub(:t, 30) GROUP BY habit_id
+            ORDER BY habit_id""", {"t": ctx.today})
+    return _result(rows)
+
+
+@tool("get_checkins", "Evening check-ins (mood and energy, 1 to 5, and tags) for a date range. Defaults to the "
+      "last 14 days.", {"start_date": {"type": "string"}, "end_date": {"type": "string"}})
+def get_checkins(ctx: ToolContext, **args) -> dict:
+    start, end = _range(ctx, args, days=14)
+    rows = ctx.sql.query(
+        f"""SELECT local_date, mood, energy, tags_json AS tags, is_synthetic FROM {ctx.cfg.table('gold_checkins_daily')}
+            WHERE local_date BETWEEN :s AND :e ORDER BY local_date""", {"s": start, "e": end})
+    return _result(rows, {"type": "line", "x": "local_date", "y": ["mood", "energy"], "title": "Mood and energy"})
 
 
 @tool("get_class_goal_progress", "Progress on the weekly class goals (e.g. dance 2 a week, HRX 3 a week) for "

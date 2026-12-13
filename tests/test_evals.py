@@ -5,7 +5,7 @@ from pulselake.agent.core import AgentResult
 
 def test_eval_set_is_well_formed_and_covers_every_tool():
     cases = evals.load_cases()
-    assert len(cases) >= 31
+    assert len(cases) >= 34
     assert len({c["id"] for c in cases}) == len(cases)
     mentioned = {t for c in cases for t in c.get("tools_any", []) + c.get("must_not_tools", [])}
     assert set(tools.REGISTRY) <= mentioned, f"no eval case for: {sorted(set(tools.REGISTRY) - mentioned)}"

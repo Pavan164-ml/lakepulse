@@ -33,6 +33,22 @@ models:
     columns:
       - name: walk_id
         tests: [unique, not_null]
+  - name: gold_habits_daily
+    description: One row per habit and day with an event (latest tick or undo wins), with the running streak of done days.
+    columns:
+      - name: habit_day
+        tests: [unique, not_null]
+  - name: gold_checkins_daily
+    description: One row per day with the latest evening check-in, mood and energy 1-5.
+    columns:
+      - name: local_date
+        tests: [unique, not_null]
+      - name: mood
+        tests:
+          - accepted_values: {values: [1, 2, 3, 4, 5], quote: false}
+      - name: energy
+        tests:
+          - accepted_values: {values: [1, 2, 3, 4, 5], quote: false}
   - name: gold_weekly_health
     description: One row per week (Monday start) with changes against the previous 4 weeks.
     columns:
