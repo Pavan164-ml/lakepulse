@@ -63,6 +63,21 @@ resources:
             client: "2"
             dependencies: ["dbt-databricks>=1.9,<2.0"]
 
+    pulselake_backup:
+      name: pulselake-backup
+      description: Monthly Parquet copy of the gold and memory tables into the raw volume (backups/). Keeps the last 6.
+      schedule:
+        quartz_cron_expression: "0 0 5 1 * ?"   # 05:00 on the 1st of each month
+        timezone_id: ${var.timezone}
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: backup
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/backup.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+      environments: *env
+
     pulselake_weekly_report:
       name: pulselake-weekly-report
       description: Builds last week's PDF report into the reports volume.
