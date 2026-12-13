@@ -24,7 +24,7 @@ class HabitsActivity : AppCompatActivity() {
 
         col.addView(title("Today's habits"))
         col.addView(TextView(this).apply { text = "Tap to tick. Long-press to undo." })
-        val habits = store.habits()
+        val habits = store.habitsToday()
         if (habits.isEmpty()) {
             col.addView(TextView(this).apply {
                 text = "No habit list yet. It downloads on the next sync (tap Sync now on the main screen)."

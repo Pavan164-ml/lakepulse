@@ -15,7 +15,7 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-data class Habit(val id: String, val name: String)
+data class Habit(val id: String, val name: String, val weekdaysOnly: Boolean = false)
 
 /**
  * Habit ticks and the evening check-in. Every action is queued as one NDJSON line on the phone (so it works
@@ -27,9 +27,15 @@ class HabitStore(private val settings: Settings) {
         val arr = JSONObject(settings.habitsJson).getJSONArray("habits")
         (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            Habit(o.getString("id"), o.optString("name", o.getString("id")))
+            Habit(o.getString("id"), o.optString("name", o.getString("id")), o.optBoolean("weekdays_only", false))
         }
     }.getOrDefault(emptyList())
+
+    /** Today's habits: weekday-only ones (e.g. HRX, deep work) are left out on Saturday and Sunday. */
+    fun habitsToday(date: LocalDate = LocalDate.now()): List<Habit> {
+        val weekend = date.dayOfWeek.value >= 6
+        return habits().filter { !(weekend && it.weekdaysOnly) }
+    }
 
     fun doneToday(date: LocalDate = LocalDate.now()): Set<String> =
         settings.raw("done_$date").split(",").filter { it.isNotBlank() }.toSet()
