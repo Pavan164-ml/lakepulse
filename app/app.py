@@ -24,8 +24,8 @@ from pulselake.agent.insights import focus_cards
 from pulselake.ingest import manual
 from pulselake.memory.base import KINDS, Memory
 
-st.set_page_config(page_title="PulseLake", page_icon="💙", layout="wide")
-AVATARS = {"user": "🏃", "assistant": "💙"}
+st.set_page_config(page_title="PulseLake", page_icon="🌊", layout="wide")
+AVATARS = {"user": "🏃", "assistant": "🌊"}
 
 BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#8a8a8a"
 SUGGESTED = [
@@ -94,7 +94,7 @@ def draw_chart(spec: dict):
 
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
-    st.markdown("### 💙 PulseLake")
+    st.markdown("### 🌊 PulseLake")
     st.caption(f"Health part of {be.user_name()}'s Personal OS · data up to {latest_day()}")
     try:
         _mem = be.memory()
