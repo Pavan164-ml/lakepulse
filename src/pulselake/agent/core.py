@@ -76,13 +76,22 @@ class HealthAgent:
         except Exception:
             return []
 
+    def _recent_days(self) -> list[dict]:
+        try:
+            return self.sql.query(
+                "SELECT local_date, steps, sleep_hours, resting_hr, avg_stress, workouts, workout_types, walks, "
+                f"water_ml, synthetic_parts FROM {self.cfg.table('gold_daily_health')} "
+                "ORDER BY local_date DESC LIMIT 3")
+        except Exception:
+            return []
+
     def system_prompt(self, question: str) -> str:
         mems = self.memory.recall(question, limit=int(self.cfg.get("agent.memories_in_context", 15)))
         # learned rules always come along, even when the question shares no words with them
         rules = [m for m in self.memory.all_memories() if m.kind == "rule" and m not in mems]
         mems = mems + rules[: int(self.cfg.get("agent.rules_in_context", 8))]
         return prompts.render(self.user_name, self._today(), self._latest_day() or "unknown", self.tz,
-                              self.cfg["goals"], mems, self._patterns())
+                              self.cfg["goals"], mems, self._patterns(), self._recent_days())
 
     # -------------------------------------------------------------- main loop
     def ask(self, question: str, conversation_id: str | None = None) -> AgentResult:

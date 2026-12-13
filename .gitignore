@@ -48,3 +48,6 @@ android/local.properties
 
 .venv*/
 .local_data*/
+
+# ---- Local handover notes (not for the public repo) ----
+handover-documents from claude duet/

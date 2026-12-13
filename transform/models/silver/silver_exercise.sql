@@ -43,6 +43,7 @@ select substr(sha2(cast(b.start_utc as string), 256), 1, 16) as session_id, b.so
                      when b.code_source = 'samsung' and try_cast(b.code as int) between 8000 and 8999 then 'dance_fitness'
                      else concat('other_', coalesce(b.code, 'unknown')) end) as exercise,
        coalesce(t.family, 'other') as family, b.title,
+       b.code as exercise_code, b.code_source,  -- raw type code, matched by goals.class_goals
        coalesce(b.duration_min, {{ minutes_between('b.start_utc', 'b.end_utc') }}) as duration_min,
        b.calories, b.avg_hr, b.max_hr, b.min_hr, b.distance_m, b.avg_speed_mps, b.max_speed_mps,
        b.avg_cadence, b.vo2_max,

@@ -32,7 +32,8 @@ DAILY_METRICS = {
     "nap_min": "Nap minutes", "avg_hr": "Average heart rate", "resting_hr": "Resting heart rate",
     "max_hr": "Max heart rate", "avg_stress": "Average stress (0-100)", "max_stress": "Max stress",
     "avg_spo2": "Average blood oxygen %", "min_spo2": "Lowest blood oxygen %", "workouts": "Workouts",
-    "workout_min": "Workout minutes", "weight_kg": "Weight (kg)", "bmi": "BMI", "body_fat_pct": "Body fat %",
+    "workout_min": "Workout minutes", "walks": "Walks (tracked apart from workouts)",
+    "walk_min": "Walking minutes", "weight_kg": "Weight (kg)", "bmi": "BMI", "body_fat_pct": "Body fat %",
     "steps_goal_met": "Steps goal met", "sleep_goal_met": "Sleep goal met", "sitting_ok": "No long sitting",
     "overnight_low_hr": "Lowest 5-min heart rate while asleep", "daytime_low_hr": "Lowest daytime heart rate",
     "overnight_dip_pct": "Overnight heart-rate dip vs the day (%)", "sleep_debt_7d_hours": "Sleep debt, last 7 nights (h)",
@@ -180,20 +181,36 @@ def get_patterns(ctx: ToolContext, include_inactive: bool = False, include_synth
     return _result(rows)
 
 
-@tool("get_workouts", "Workouts in a date range: type, duration, calories, heart rate, minutes in each heart-rate "
-      "zone (z1 easy to z5 max), heart-rate drop 1 and 5 minutes after (recovery: bigger is better), pace, VO2 "
-      "max estimate and the next night's sleep. Defaults to the last 30 days.",
-      {"start_date": {"type": "string"}, "end_date": {"type": "string"}})
-def get_workouts(ctx: ToolContext, **args) -> dict:
+@tool("get_workouts", "Workouts in a date range (classes, strength, runs, cycling...): type, duration, calories, "
+      "heart rate, minutes in each heart-rate zone (z1 easy to z5 max), heart-rate drop 1 and 5 minutes after "
+      "(recovery: bigger is better), pace, VO2 max estimate and the next night's sleep. Walks are NOT workouts and "
+      "are left out unless include_walks is true; steps and walks come from get_daily_metrics. "
+      "Defaults to the last 30 days.",
+      {"start_date": {"type": "string"}, "end_date": {"type": "string"}, "include_walks": {"type": "boolean"}})
+def get_workouts(ctx: ToolContext, include_walks: bool = False, **args) -> dict:
     start, end = _range(ctx, args, days=30)
     rows = ctx.sql.query(
         f"""SELECT local_date, start_local, exercise, family, duration_min, calories, avg_hr, max_hr,
                    z1_min, z2_min, z3_min, z4_min, z5_min, hard_min, hr_drop_1min, hr_drop_5min,
                    distance_m, pace_min_per_km, vo2_max, sleep_hours_after, is_synthetic
             FROM {ctx.cfg.table('gold_workout_summary')} WHERE local_date BETWEEN :s AND :e
+            {'' if include_walks else "AND exercise <> 'walking'"}
             ORDER BY start_local""", {"s": start, "e": end})
     return _result(rows, {"type": "bar", "x": "local_date", "y": ["duration_min"], "color": "exercise",
                           "title": "Workout minutes"})
+
+
+@tool("get_class_goal_progress", "Progress on the weekly class goals (e.g. dance 2 a week, HRX 3 a week) for "
+      "this week so far (Monday to today). Goals with no workout codes set yet are not listed.", {})
+def get_class_goal_progress(ctx: ToolContext, **_) -> dict:
+    import pandas as pd
+    from pulselake.analytics.flags import class_goal_progress
+    monday = ctx.today - dt.timedelta(days=ctx.today.weekday())
+    rows = ctx.sql.query(
+        f"""SELECT local_date, exercise_code, code_source FROM {ctx.cfg.table('gold_workout_summary')}
+            WHERE local_date >= :s""", {"s": monday})
+    data = class_goal_progress(pd.DataFrame(rows, columns=["local_date", "exercise_code", "code_source"]), ctx.cfg, monday)
+    return {"data": [{**c, "week_start": str(monday)} for c in data], "chart": None}
 
 
 HOURLY_METRICS = {"steps": "steps", "avg_hr": "avg_hr", "avg_stress": "avg_stress",

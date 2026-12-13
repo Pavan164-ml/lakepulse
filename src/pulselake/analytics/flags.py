@@ -79,6 +79,12 @@ def daily_flags(daily: pd.DataFrame, cfg) -> pd.DataFrame:
                             float(sleep_h), g["sleep_hours"],
                             f"Slept {_hm(sleep_h)}, under your {g['sleep_hours']} h goal.",
                             "Aim to be in bed 30 minutes earlier tonight."))
+        water, water_goal = getattr(r, "water_ml", None), g.get("daily_water_ml")
+        # unlogged days (0 or null) are skipped: no log is not the same as no water
+        if water_goal and water is not None and not pd.isna(water) and 0 < water < water_goal:
+            out.append(Flag(d, "water_below_goal", "hydration", "low", float(water), float(water_goal),
+                            f"Logged {water / 1000:.1f} L of water, under your {water_goal / 1000:.1f} L goal.",
+                            "Keep a bottle on your desk and finish one before lunch."))
         sit = getattr(r, "longest_sitting_min", None)
         if sit is not None and not pd.isna(sit) and sit > g["max_sitting_minutes"]:
             spells = int(getattr(r, "long_sitting_spells", 0) or 0)
@@ -149,6 +155,41 @@ def weekly_flags(weekly: pd.DataFrame, cfg) -> pd.DataFrame:
             out.append(Flag(r.week_start, "workouts_below_target", "activity", "low", float(r.workouts), target,
                             f"{int(r.workouts)} workouts this week against your target of {target}.",
                             "Book your next workout in the calendar like a meeting."))
+    frame = pd.DataFrame([asdict(f) for f in out], columns=FLAG_COLUMNS)
+    if not frame.empty:
+        frame["local_date"] = pd.to_datetime(frame["local_date"]).dt.date
+    return frame
+
+
+def class_goal_progress(workouts: pd.DataFrame | None, cfg, week_start) -> list[dict]:
+    """Classes done in the week starting ``week_start`` for each class goal that has workout codes set."""
+    out = []
+    w = workouts if workouts is not None else pd.DataFrame(columns=["local_date", "exercise_code", "code_source"])
+    dates = pd.to_datetime(w["local_date"])
+    in_week = ((dates >= pd.Timestamp(week_start)) & (dates < pd.Timestamp(week_start) + pd.Timedelta(days=7))).tolist()
+    key = list(zip(w["code_source"].astype(str), w["exercise_code"].astype(str)))
+    for c in cfg["goals"].get("class_goals") or []:
+        if not (c.get("samsung") or c.get("health_connect")):
+            continue  # no codes yet: the goal stays off
+        codes = {("samsung", str(x)) for x in c.get("samsung") or []} |                 {("health_connect", str(x)) for x in c.get("health_connect") or []}
+        out.append({"name": c["name"], "per_week": c["per_week"],
+                    "done": sum(k in codes for k, hit in zip(key, in_week) if hit)})
+    return out
+
+
+def class_goal_flags(workouts: pd.DataFrame | None, cfg, today) -> pd.DataFrame:
+    """One flag per complete week (Mon-Sun) where a class goal in ``goals.class_goals`` was missed."""
+    since = cfg["goals"].get("class_goals_since")
+    out: list[Flag] = []
+    if since:
+        start = pd.Timestamp(since).date()
+        start -= pd.Timedelta(days=start.weekday())
+        for ws in pd.date_range(start, pd.Timestamp(today) - pd.Timedelta(days=7), freq="7D").date:
+            for c in class_goal_progress(workouts, cfg, ws):
+                if c["done"] < c["per_week"]:
+                    out.append(Flag(ws, "class_goal_missed", "activity", "low", float(c["done"]), float(c["per_week"]),
+                                    f"{c['done']} {c['name']} classes this week against your goal of {c['per_week']}.",
+                                    f"Book next week's {c['name']} classes now so they're in the calendar."))
     frame = pd.DataFrame([asdict(f) for f in out], columns=FLAG_COLUMNS)
     if not frame.empty:
         frame["local_date"] = pd.to_datetime(frame["local_date"]).dt.date

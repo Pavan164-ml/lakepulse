@@ -64,9 +64,14 @@ ox as (
   from {{ ref('silver_spo2') }} group by 1
 ),
 wk as (
+  -- walks are their own category, not workouts
   select local_date, count(*) as workouts, round(sum(duration_min), 1) as workout_min,
          round(sum(calories), 1) as workout_calories, array_join(array_sort(collect_set(exercise)), ', ') as workout_types
-  from {{ ref('silver_exercise') }} group by 1
+  from {{ ref('silver_exercise') }} where exercise <> 'walking' group by 1
+),
+walks as (
+  select local_date, count(*) as walks, round(sum(duration_min), 1) as walk_min
+  from {{ ref('silver_exercise') }} where exercise = 'walking' group by 1
 ),
 body_day as (
   select local_date, max_by(weight_kg, ts_utc) as weight_logged_kg, max_by(bmi, ts_utc) as bmi_logged,
@@ -119,7 +124,7 @@ joined as (
          coalesce(sh.max_stress_hr, sm.max_stress_min) as max_stress,
          sm.high_stress_minutes, sh.high_stress_readings, coalesce(sm.stress_synthetic, false) as stress_synthetic,
          ox.avg_spo2, ox.min_spo2, ox.low_spo2_min,
-         wk.workouts, wk.workout_min, wk.workout_calories, wk.workout_types,
+         wk.workouts, wk.workout_min, wk.workout_calories, wk.workout_types, walks.walks, walks.walk_min,
          body_day.weight_logged_kg, body_day.bmi_logged, body_day.body_fat_pct, body_day.skeletal_muscle_kg,
          food.calories_in, food.protein_g, food.caffeine_mg, food.meals_logged, water.water_ml,
          burn.calories_out, burn.active_kcal, floors.floors, mood.mood, mood.mood_checkins,
@@ -137,6 +142,7 @@ joined as (
   left join stress_hourly sh on sh.local_date = d.local_date
   left join ox on ox.local_date = d.local_date
   left join wk on wk.local_date = d.local_date
+  left join walks on walks.local_date = d.local_date
   left join body_day on body_day.local_date = d.local_date
   left join food on food.local_date = d.local_date
   left join water on water.local_date = d.local_date
@@ -184,6 +190,7 @@ select local_date,
        avg_stress, max_stress, high_stress_minutes, high_stress_readings,
        avg_spo2, min_spo2, low_spo2_min, coalesce(hr_alerts, 0) as hr_alerts, coalesce(low_hr_alerts, 0) as low_hr_alerts,
        coalesce(workouts, 0) as workouts, coalesce(workout_min, 0.0) as workout_min, workout_calories, workout_types,
+       coalesce(walks, 0) as walks, coalesce(walk_min, 0.0) as walk_min,
        weight_logged_kg, round(weight_kg, 1) as weight_kg, bmi, body_fat_pct, skeletal_muscle_kg,
        calories_in, calories_out, active_kcal, protein_g, caffeine_mg, meals_logged, water_ml,
        mood, mood_checkins, breathing_sessions, breathing_min,

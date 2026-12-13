@@ -51,10 +51,28 @@ goals:
   waking_start_hour: 8
   waking_end_hour: 22
   # Placeholders. Leave null until you decide; rules that need them stay off.
-  workouts_per_week: null
-  target_bedtime: null          # "23:30"
-  target_weight_kg: null
-  height_cm: null               # used for BMI when Samsung Health has no height
+  workouts_per_week: null       # walks not counted (they are tracked as walks); class_goals below cover classes
+  # Classes per week, matched on the workout type code the watch records
+  # (samsung: exercise_type in the export; health_connect: exerciseType from the phone sync).
+  # A goal with no codes stays off. Weeks before class_goals_since are not checked.
+  class_goals_since: "2026-12-14"
+  class_goals:
+    - name: HRX
+      per_week: 3
+      samsung: []               # fill in after recording a class
+      health_connect: []
+    - name: Dance
+      per_week: 2
+      samsung: [8002, 8004]
+      health_connect: [16]      # EXERCISE_TYPE_DANCING
+    - name: Boxing or yoga
+      per_week: 1
+      samsung: [9002]           # yoga; add boxing's code after recording a class
+      health_connect: [11, 83]  # EXERCISE_TYPE_BOXING, EXERCISE_TYPE_YOGA
+  daily_water_ml: 3000          # only days with some water logged are checked
+  target_bedtime: "00:30"
+  target_weight_kg: 70          # with more lean muscle; body composition matters more than the number
+  height_cm: 169                # from the Samsung export (Feb 2025); BMI for weigh-ins logged before that
   max_resting_hr: null
 
 thresholds:

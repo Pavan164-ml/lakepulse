@@ -9,6 +9,7 @@ with w as (
          round(avg(resting_hr), 1) as avg_resting_hr, round(avg(avg_hr), 1) as avg_hr,
          round(avg(avg_stress), 1) as avg_stress, round(avg(avg_spo2), 1) as avg_spo2, min(min_spo2) as min_spo2,
          sum(workouts) as workouts, round(sum(workout_min), 0) as workout_min,
+         sum(walks) as walks, round(sum(walk_min), 0) as walk_min,
          round(avg(inactive_hours), 1) as avg_inactive_hours,
          round(avg(longest_sitting_min), 0) as avg_longest_sitting_min,
          sum(long_sitting_spells) as long_sitting_spells, sum(hr_alerts) as hr_alerts,
@@ -30,7 +31,7 @@ prev as (
 )
 select week_start, days_with_data, avg_steps, total_steps, days_steps_goal, avg_sleep_hours, days_sleep_goal,
        avg_deep_min, avg_rem_min, bedtime_std_min, avg_resting_hr, avg_hr, avg_stress, avg_spo2, min_spo2,
-       workouts, workout_min, avg_inactive_hours, avg_longest_sitting_min, long_sitting_spells, hr_alerts,
+       workouts, workout_min, walks, walk_min, avg_inactive_hours, avg_longest_sitting_min, long_sitting_spells, hr_alerts,
        weight_start, weight_end, round(weight_end - weight_start, 1) as weight_change, avg_calories_in, avg_mood,
        round(avg_steps - prev4_steps, 0) as steps_vs_prev4, round(avg_sleep_hours - prev4_sleep, 2) as sleep_vs_prev4,
        round(avg_resting_hr - prev4_resting_hr, 1) as resting_hr_vs_prev4, round(avg_stress - prev4_stress, 1) as stress_vs_prev4,

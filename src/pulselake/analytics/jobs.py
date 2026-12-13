@@ -83,6 +83,7 @@ def run(spark, cfg: Config, today: date | None = None) -> dict:
     today = today or (pd.to_datetime(daily["local_date"]).max().date() if not daily.empty else date.today())
 
     parts = [flag_rules.daily_flags(daily, cfg), flag_rules.weekly_flags(weekly, cfg),
+             flag_rules.class_goal_flags(workouts, cfg, today),
              flag_rules.alert_flags(daily, cfg), flag_rules.anomaly_flags(baseline),
              flag_rules.readiness_flags(wellness, cfg)]
     f = pd.concat([p for p in parts if not p.empty], ignore_index=True) if any(not p.empty for p in parts) \

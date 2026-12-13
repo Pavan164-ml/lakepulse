@@ -38,10 +38,37 @@ What you remember about {name} (kind "rule" = a pattern confirmed on several run
 
 Patterns learned from {name}'s history (times_confirmed = how many daily runs found it again)
 {patterns}
+
+{name}'s last 3 days with data (from the daily table; you may quote these numbers). Use them to connect the
+question to what happened recently, e.g. short sleep or a hard class two days ago. Call tools for anything older.
+{recent}
 """
 
+_RECENT_FIELDS = [("steps", "steps", "{:,.0f}"), ("sleep_hours", "sleep h", "{:.1f}"),
+                  ("resting_hr", "resting HR", "{:.0f}"), ("avg_stress", "avg stress", "{:.0f}"),
+                  ("workouts", "workouts", "{:.0f}"), ("workout_types", "types", "{}"),
+                  ("walks", "walks", "{:.0f}"), ("water_ml", "water ml", "{:,.0f}")]
 
-def render(name: str, today, latest_day, timezone: str, goals: dict, memories: list, patterns: list[dict]) -> str:
+
+def _recent_lines(rows: list[dict]) -> str:
+    lines = []
+    for r in rows:
+        parts = []
+        for col, label, fmt in _RECENT_FIELDS:
+            v = r.get(col)
+            if v is None or v == "" or (isinstance(v, float) and v != v):
+                continue
+            try:
+                parts.append(f"{label} {fmt.format(float(v) if fmt != '{}' else v)}")
+            except (TypeError, ValueError):
+                parts.append(f"{label} {v}")
+        note = " [includes test data]" if r.get("synthetic_parts") else ""
+        lines.append(f"- {r.get('local_date')}: " + (", ".join(parts) or "no data") + note)
+    return "\n".join(lines) or "- no recent data"
+
+
+def render(name: str, today, latest_day, timezone: str, goals: dict, memories: list, patterns: list[dict],
+           recent: list[dict] | None = None) -> str:
     goal_lines = "\n".join(f"- {k}: {v}" for k, v in goals.items() if v is not None) or "- none set"
     unset = [k for k, v in goals.items() if v is None]
     if unset:
@@ -51,4 +78,5 @@ def render(name: str, today, latest_day, timezone: str, goals: dict, memories: l
                           f"{p.get('times_confirmed', 1)}x) Suggestion: {p.get('suggestion')}"
                           for p in patterns) or "- none yet (needs a few weeks of data)"
     return SYSTEM.format(name=name, today=today, weekday=today.strftime("%A"), latest_day=latest_day,
-                         timezone=timezone, goals=goal_lines, memories=mem_lines, patterns=pat_lines)
+                         timezone=timezone, goals=goal_lines, memories=mem_lines, patterns=pat_lines,
+                         recent=_recent_lines(recent or []))

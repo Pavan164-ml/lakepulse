@@ -12,7 +12,7 @@ env:
     value: health
   # How the app greets you and how the agent refers to you
   - name: PULSELAKE_USER_NAME
-    value: ""
+    value: "Pavan"
   # Memory: Lakebase Postgres is the default. Attach your Lakebase database to the app
   # (App > Settings > Resources > Add resource > Database, permission "Can connect and create");
   # the platform then sets PGHOST, PGPORT, PGDATABASE, PGUSER and PGSSLMODE for you.
@@ -22,4 +22,4 @@ env:
     value: ""
   # If Lakebase can't be reached the app falls back to the Delta memory tables.
   - name: PULSELAKE_MEMORY_BACKEND
-    value: lakebase
+    value: delta   # Delta memory tables for now; switch to lakebase if the app feels slow

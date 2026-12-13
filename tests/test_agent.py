@@ -42,6 +42,7 @@ def test_agent_runs_tools_and_remembers(tmp_path, cfg, fake_sql, today):
     system = model.last_messages[0]["content"]
     assert "Learned rule: You walk more at weekends." in system   # rules always in context
     assert "not a diagnosis" in system and "test data" in system      # guardrails present
+    assert f"- {today}: steps 8,000" in system                         # last 3 days in context
 
 
 def test_synthetic_rows_get_a_note(cfg, fake_sql, today):
@@ -64,3 +65,12 @@ def test_every_tool_has_a_spec():
     for spec_tool in ("get_hourly_pattern", "get_workouts", "get_body_trend", "get_nutrition", "get_anomalies",
                       "get_alerts", "replay_day", "get_readiness", "get_nudges"):
         assert spec_tool in names
+
+
+def test_workouts_exclude_walks_unless_asked(cfg, fake_sql, today):
+    sql = fake_sql({"gold_workout_summary": []})
+    ctx = tools.ToolContext(sql, cfg, None, today)
+    tools.call(ctx, "get_workouts", {})
+    assert "exercise <> 'walking'" in sql.queries[-1]
+    tools.call(ctx, "get_workouts", {"include_walks": True})
+    assert "walking" not in sql.queries[-1]

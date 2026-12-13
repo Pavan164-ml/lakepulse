@@ -21,10 +21,12 @@ import streamlit as st
 
 import backend as be
 from pulselake.agent.insights import focus_cards
+from pulselake.analytics.flags import class_goal_progress
 from pulselake.ingest import manual
 from pulselake.memory.base import KINDS, Memory
 
-st.set_page_config(page_title="PulseLake", page_icon="💙", layout="wide")
+st.set_page_config(page_title="PulseLake", page_icon="🌊", layout="wide")
+AVATARS = {"user": "🏃", "assistant": "🌊"}
 
 BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#8a8a8a"
 SUGGESTED = [
@@ -93,7 +95,7 @@ def draw_chart(spec: dict):
 
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
-    st.markdown("### 💙 PulseLake")
+    st.markdown("### 🌊 PulseLake")
     st.caption(f"Health part of {be.user_name()}'s Personal OS · data up to {latest_day()}")
     try:
         _mem = be.memory()
@@ -121,19 +123,21 @@ with st.sidebar:
 st.session_state.setdefault("cid", uuid.uuid4().hex[:12])
 st.session_state.setdefault("chat", [])
 
-ask, today_tab, overview, insights, log, reports = st.tabs(
-    ["Ask", "Today", "Overview", "Insights", "Log weight", "Reports"])
+# A page switch instead of st.tabs: st.chat_input only pins to the window bottom outside tabs.
+PAGES = ["Ask", "Today", "Overview", "Insights", "Log weight", "Reports"]
+page = st.segmented_control("Page", PAGES, default="Ask", key="page", label_visibility="collapsed") or "Ask"
 
 # ------------------------------------------------------------------ Ask
-with ask:
+if page == "Ask":
     if not st.session_state.chat:
         st.markdown(f"#### Hi {be.user_name()}, what would you like to know?")
         cols = st.columns(len(SUGGESTED))
         for col, text in zip(cols, SUGGESTED):
             if col.button(text, width="stretch"):
                 st.session_state.pending = text
+    panel = st.container()
     for m in st.session_state.chat:
-        with st.chat_message(m["role"]):
+        with panel.chat_message(m["role"], avatar=AVATARS.get(m["role"])):
             st.markdown(m["content"])
             for spec in m.get("charts", []):
                 draw_chart(spec)
@@ -145,9 +149,9 @@ with ask:
     question = st.chat_input("Ask about your sleep, steps, heart, workouts, sitting...") or st.session_state.pop("pending", None)
     if question:
         st.session_state.chat.append({"role": "user", "content": question})
-        with st.chat_message("user"):
+        with panel.chat_message("user", avatar=AVATARS["user"]):
             st.markdown(question)
-        with st.chat_message("assistant"):
+        with panel.chat_message("assistant", avatar=AVATARS["assistant"]):
             with st.spinner("Looking at your data..."):
                 try:
                     res = be.agent().ask(question, conversation_id=st.session_state.cid)
@@ -160,8 +164,23 @@ with ask:
                     st.error(f"Something went wrong talking to the model or the warehouse: {exc}")
 
 # ------------------------------------------------------------------ Today
-with today_tab:
+if page == "Today":
     end = latest_day()
+    # weekly class goals: progress so far this week (Monday to today)
+    try:
+        monday = be.today() - dt.timedelta(days=be.today().weekday())
+        wk = q(f"SELECT local_date, exercise_code, code_source FROM {be.cfg().table('gold_workout_summary')} "
+               "WHERE local_date >= :s", {"s": monday})
+        goals = class_goal_progress(wk, be.cfg(), monday)
+    except Exception:
+        goals = []
+    if goals:
+        st.markdown(f"##### Classes this week (from {monday:%a %d %b})")
+        for col, g in zip(st.columns(len(goals)), goals):
+            col.metric(g["name"], f"{g['done']} of {g['per_week']}",
+                       "goal met" if g["done"] >= g["per_week"] else f"{g['per_week'] - g['done']} to go",
+                       delta_color="normal" if g["done"] >= g["per_week"] else "off")
+            col.progress(min(g["done"] / g["per_week"], 1.0))
     day = st.date_input("Day", value=end, max_value=end, key="replay_day")
     try:
         well = q(f"SELECT * FROM {be.cfg().table('gold_wellness_daily')} WHERE local_date = :d", {"d": day})
@@ -229,7 +248,7 @@ with today_tab:
             st.dataframe(ev.drop(columns=["shown"], errors="ignore"), width="stretch", hide_index=True)
 
 # ------------------------------------------------------------------ Overview
-with overview:
+if page == "Overview":
     g = be.cfg()["goals"]
     span = st.segmented_control("Period", ["7 days", "30 days", "90 days", "1 year"], default="30 days")
     days = {"7 days": 7, "30 days": 30, "90 days": 90, "1 year": 365}[span or "30 days"]
@@ -311,7 +330,7 @@ with overview:
             st.dataframe(df, width="stretch", hide_index=True)
 
 # ------------------------------------------------------------------ Insights
-with insights:
+if page == "Insights":
     a, b = st.columns([3, 2])
     with a:
         st.markdown("##### Patterns learned from your history")
@@ -358,7 +377,7 @@ with insights:
                 st.rerun()
 
 # ------------------------------------------------------------------ Log weight
-with log:
+if page == "Log weight":
     st.markdown("##### Log your weight")
     st.caption("Saved to your raw data volume; it shows up in charts after the next daily pipeline run. "
                "Weight logged in Samsung Health arrives through the phone sync or export instead.")
@@ -376,7 +395,7 @@ with log:
             st.caption(path)
 
 # ------------------------------------------------------------------ Reports
-with reports:
+if page == "Reports":
     st.markdown("##### Weekly reports")
     st.caption("A new PDF is made every Monday morning by the weekly report job.")
     files = be.list_reports()
