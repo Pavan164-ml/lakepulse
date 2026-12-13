@@ -66,7 +66,11 @@ class HabitsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = HabitStore(Settings(this))
+        val settings = Settings(this)
+        if (!settings.isComplete()) {  // first run: connect to Databricks before anything else
+            startActivity(android.content.Intent(this, MainActivity::class.java)); finish(); return
+        }
+        store = HabitStore(settings)
         p = Look.palette(this)
         habits = store.habitsToday()
         val col = LinearLayout(this).apply {
@@ -145,10 +149,13 @@ class HabitsActivity : AppCompatActivity() {
                 store.checkin(mood, energy, tags.toList())
                 HabitStore.syncSoon(this@HabitsActivity)
                 Toast.makeText(this@HabitsActivity, "Saved. It uploads when you're online.", Toast.LENGTH_LONG).show()
-                finish()
             }
         })
         col.addView(check)
+        col.addView(text("Settings and sync  ›", 14f, p.muted).apply {
+            setPadding(dp(4), dp(8), dp(4), dp(24))
+            setOnClickListener { startActivity(android.content.Intent(this@HabitsActivity, MainActivity::class.java)) }
+        })
 
         setContentView(ScrollView(this).apply { setBackgroundColor(p.bg); addView(col) })
         refresh()
