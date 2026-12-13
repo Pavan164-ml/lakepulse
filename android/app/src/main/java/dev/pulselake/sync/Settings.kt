@@ -40,6 +40,19 @@ class Settings(context: Context) {
         get() = prefs.getString("last_status", "Not synced yet") ?: ""
         set(v) = prefs.edit().putString("last_status", v).apply()
 
+    /** Habit ticks and check-ins not uploaded yet, one JSON object per line (kept until an upload succeeds). */
+    var pendingEvents: String
+        get() = prefs.getString("pending_events", "") ?: ""
+        set(v) = prefs.edit().putString("pending_events", v).apply()
+
+    /** The habit list downloaded from raw/config/habits.json on each sync. */
+    var habitsJson: String
+        get() = prefs.getString("habits_json", "") ?: ""
+        set(v) = prefs.edit().putString("habits_json", v).apply()
+
+    fun raw(key: String): String = prefs.getString(key, "") ?: ""
+    fun putRaw(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
     fun isComplete(): Boolean = validHost(host) && token.isNotBlank() && volumePath.startsWith("/Volumes/")
 
     companion object {

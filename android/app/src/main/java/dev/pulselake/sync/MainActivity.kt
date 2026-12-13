@@ -80,6 +80,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
         col.addView(Button(this).apply {
+            text = "Habits and check-in"
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, HabitsActivity::class.java)) }
+        })
+        col.addView(Button(this).apply {
             text = "Sync now"
             setOnClickListener { SyncWorker.syncNow(this@MainActivity); toast("Syncing...") }
         })

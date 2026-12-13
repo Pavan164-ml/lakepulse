@@ -38,6 +38,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".HabitsActivity" android:exported="false" />
+
         <!-- Android 14+: the same explanation, opened from the system's health permissions screen -->
         <activity-alias
             android:name=".ViewPermissionUsageActivity"

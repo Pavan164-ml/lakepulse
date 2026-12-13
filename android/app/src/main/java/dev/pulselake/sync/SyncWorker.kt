@@ -29,9 +29,11 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             return Result.failure()
         }
         if (!HealthReader.available(applicationContext)) {
+            HabitStore.syncAll(settings)
             settings.lastStatus = "Health Connect isn't available on this phone"
             return Result.failure()
         }
+        HabitStore.syncAll(settings)  // habit list down, queued ticks and check-ins up; independent of Health Connect
         val reader = HealthReader(applicationContext)
         if (reader.missingPermissions().isNotEmpty()) {
             settings.lastStatus = "Health Connect permissions missing: open the app and grant them"

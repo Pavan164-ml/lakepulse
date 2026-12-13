@@ -13,10 +13,30 @@ class Uploader(private val settings: Settings) {
         .connectTimeout(30, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).writeTimeout(120, TimeUnit.SECONDS)
         .build()
 
-    fun upload(relativePath: String, body: ByteArray) {
+    /** The raw volume root: the health_connect folder's parent. */
+    private val rawRoot get() = settings.volumePath.substringBeforeLast("/")
+
+    fun upload(relativePath: String, body: ByteArray) = put("${settings.volumePath}/$relativePath", body)
+
+    fun uploadHabits(relativePath: String, body: ByteArray) = put("$rawRoot/habits/$relativePath", body)
+
+    private fun encode(path: String) = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+    /** Reads a small config file from raw/config/ (the habit list); null when it isn't there yet. */
+    fun downloadConfig(name: String): String? {
         require(Settings.validHost(settings.host)) { "The workspace address must be https://<something>.databricks.com" }
-        val path = "${settings.volumePath}/$relativePath"
-        val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val req = Request.Builder().url("${settings.host}/api/2.0/fs/files${encode("$rawRoot/config/$name")}")
+            .header("Authorization", "Bearer ${settings.token}").get().build()
+        http.newCall(req).execute().use { resp ->
+            if (resp.code == 404) return null
+            if (!resp.isSuccessful) throw IllegalStateException("Download failed: HTTP ${resp.code}")
+            return resp.body?.string()
+        }
+    }
+
+    private fun put(path: String, body: ByteArray) {
+        require(Settings.validHost(settings.host)) { "The workspace address must be https://<something>.databricks.com" }
+        val encoded = encode(path)
         val req = Request.Builder()
             .url("${settings.host}/api/2.0/fs/files$encoded?overwrite=true")
             .header("Authorization", "Bearer ${settings.token}")
