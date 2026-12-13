@@ -69,6 +69,7 @@ goals:
       per_week: 1
       samsung: [9002]           # yoga; add boxing's code after recording a class
       health_connect: [11, 83]  # EXERCISE_TYPE_BOXING, EXERCISE_TYPE_YOGA
+  daily_water_ml: 3000          # only days with some water logged are checked
   target_bedtime: "00:30"
   target_weight_kg: 70          # with more lean muscle; body composition matters more than the number
   height_cm: 169                # from the Samsung export (Feb 2025); BMI for weigh-ins logged before that

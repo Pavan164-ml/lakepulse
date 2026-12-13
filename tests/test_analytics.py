@@ -43,6 +43,15 @@ def test_class_goal_flags_count_codes_per_complete_week():
     assert f["value"].iloc[0] == 1 and "Dance" in f["message"].iloc[0]
 
 
+def test_water_flag_skips_unlogged_days(daily, cfg):
+    d = daily.copy()
+    d["water_ml"] = None
+    d.loc[d.index[-1], "water_ml"] = 1500.0
+    d.loc[d.index[-2], "water_ml"] = 0.0
+    f = flags.daily_flags(d, cfg)
+    assert list(f[f["flag"] == "water_below_goal"]["local_date"]) == [d["local_date"].iloc[-1]]
+
+
 def test_synthetic_flags_are_marked(daily, cfg):
     d = daily.copy()
     d["synthetic_parts"] = "sitting"

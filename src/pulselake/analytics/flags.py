@@ -79,6 +79,12 @@ def daily_flags(daily: pd.DataFrame, cfg) -> pd.DataFrame:
                             float(sleep_h), g["sleep_hours"],
                             f"Slept {_hm(sleep_h)}, under your {g['sleep_hours']} h goal.",
                             "Aim to be in bed 30 minutes earlier tonight."))
+        water, water_goal = getattr(r, "water_ml", None), g.get("daily_water_ml")
+        # unlogged days (0 or null) are skipped: no log is not the same as no water
+        if water_goal and water is not None and not pd.isna(water) and 0 < water < water_goal:
+            out.append(Flag(d, "water_below_goal", "hydration", "low", float(water), float(water_goal),
+                            f"Logged {water / 1000:.1f} L of water, under your {water_goal / 1000:.1f} L goal.",
+                            "Keep a bottle on your desk and finish one before lunch."))
         sit = getattr(r, "longest_sitting_min", None)
         if sit is not None and not pd.isna(sit) and sit > g["max_sitting_minutes"]:
             spells = int(getattr(r, "long_sitting_spells", 0) or 0)

@@ -22,4 +22,4 @@ env:
     value: ""
   # If Lakebase can't be reached the app falls back to the Delta memory tables.
   - name: PULSELAKE_MEMORY_BACKEND
-    value: lakebase
+    value: delta   # Delta memory tables for now; switch to lakebase if the app feels slow
