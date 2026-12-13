@@ -25,6 +25,7 @@ from pulselake.ingest import manual
 from pulselake.memory.base import KINDS, Memory
 
 st.set_page_config(page_title="PulseLake", page_icon="💙", layout="wide")
+AVATARS = {"user": "🏃", "assistant": "💙"}
 
 BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#8a8a8a"
 SUGGESTED = [
@@ -132,8 +133,11 @@ with ask:
         for col, text in zip(cols, SUGGESTED):
             if col.button(text, width="stretch"):
                 st.session_state.pending = text
+    # messages scroll inside a fixed-height panel so the input below stays in view
+    # (st.chat_input only pins to the window bottom outside tabs)
+    panel = st.container(height=620, border=False) if st.session_state.chat else st.container()
     for m in st.session_state.chat:
-        with st.chat_message(m["role"]):
+        with panel.chat_message(m["role"], avatar=AVATARS.get(m["role"])):
             st.markdown(m["content"])
             for spec in m.get("charts", []):
                 draw_chart(spec)
@@ -145,9 +149,9 @@ with ask:
     question = st.chat_input("Ask about your sleep, steps, heart, workouts, sitting...") or st.session_state.pop("pending", None)
     if question:
         st.session_state.chat.append({"role": "user", "content": question})
-        with st.chat_message("user"):
+        with panel.chat_message("user", avatar=AVATARS["user"]):
             st.markdown(question)
-        with st.chat_message("assistant"):
+        with panel.chat_message("assistant", avatar=AVATARS["assistant"]):
             with st.spinner("Looking at your data..."):
                 try:
                     res = be.agent().ask(question, conversation_id=st.session_state.cid)
