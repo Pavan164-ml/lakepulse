@@ -13,7 +13,7 @@ resources:
         - environment_key: default
           spec:
             client: "2"
-            dependencies: [pyyaml, openai, reportlab, matplotlib]
+            dependencies: [pyyaml, openai, httpx, "databricks-sdk>=0.81", reportlab, matplotlib]
 
     pulselake_daily:
       name: pulselake-daily
@@ -57,7 +57,7 @@ resources:
         - environment_key: default
           spec:
             client: "2"
-            dependencies: [pyyaml, openai, reportlab, matplotlib]
+            dependencies: [pyyaml, openai, httpx, "databricks-sdk>=0.81", reportlab, matplotlib]
         - environment_key: dbt
           spec:
             client: "2"
