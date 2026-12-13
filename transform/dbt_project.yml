@@ -20,7 +20,7 @@ vars:
   waking_start_hour: 8
   waking_end_hour: 22
   nap_max_minutes: 180          # a daytime sleep shorter than this is a nap
-  height_cm: null               # fallback for BMI when no height was logged
+  height_cm: 169                # fallback for BMI when no height was logged (keep in step with conf/config.yml)
   max_hr: 190                   # fallback max heart rate for zones when the watch gives none
   high_stress_score: 60         # stress at or above this counts as "high" (thresholds.high_stress_avg)
   active_hour_min_steps: 250    # an hour with fewer steps counts as inactive

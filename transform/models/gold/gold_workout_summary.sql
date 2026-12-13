@@ -33,6 +33,7 @@ after_hr as (
 ),
 daily as (select local_date, sleep_hours, steps, resting_hr from {{ ref('gold_daily_health') }})
 select e.session_id, e.local_date, e.start_local, e.end_local, e.exercise, e.family, e.title,
+       e.exercise_code, e.code_source,
        round(e.duration_min, 1) as duration_min, e.calories, coalesce(e.avg_hr, z.avg_hr_minute) as avg_hr,
        coalesce(e.max_hr, z.peak_hr_minute) as max_hr, e.min_hr, e.distance_m,
        round(e.avg_speed_mps, 2) as avg_speed_mps, e.avg_cadence, e.vo2_max,

@@ -30,6 +30,19 @@ def test_alert_flags_suggest_doctor_after_several(daily, cfg):
     assert "doctor" in f[f["flag"] == "hr_alerts_repeated"]["suggestion"].iloc[0]
 
 
+def test_class_goal_flags_count_codes_per_complete_week():
+    cfg = {"goals": {"class_goals_since": "2026-12-16", "class_goals": [
+        {"name": "Dance", "per_week": 2, "samsung": [8002], "health_connect": [16]},
+        {"name": "HRX", "per_week": 3, "samsung": [], "health_connect": []}]}}  # no codes: off
+    w = pd.DataFrame({"local_date": [dt.date(2026, 12, 14), dt.date(2026, 12, 18), dt.date(2026, 12, 22)],
+                      "exercise_code": ["8002", "16", "8002"],
+                      "code_source": ["samsung", "health_connect", "samsung"]})
+    f = flags.class_goal_flags(w, cfg, today=dt.date(2026, 12, 29))
+    # week of 14 Dec met (2), week of 21 Dec missed (1), week of 28 Dec not complete yet
+    assert list(f["local_date"]) == [dt.date(2026, 12, 21)]
+    assert f["value"].iloc[0] == 1 and "Dance" in f["message"].iloc[0]
+
+
 def test_synthetic_flags_are_marked(daily, cfg):
     d = daily.copy()
     d["synthetic_parts"] = "sitting"
