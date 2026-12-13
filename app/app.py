@@ -124,7 +124,7 @@ st.session_state.setdefault("cid", uuid.uuid4().hex[:12])
 st.session_state.setdefault("chat", [])
 
 # A page switch instead of st.tabs: st.chat_input only pins to the window bottom outside tabs.
-PAGES = ["Ask", "Today", "Overview", "Insights", "Log weight", "Reports"]
+PAGES = ["Ask", "Today", "Overview", "Walks", "Insights", "Log weight", "Reports"]
 page = st.segmented_control("Page", PAGES, default="Ask", key="page", label_visibility="collapsed") or "Ask"
 
 # ------------------------------------------------------------------ Ask
@@ -330,6 +330,38 @@ if page == "Overview":
             st.dataframe(df, width="stretch", hide_index=True)
 
 # ------------------------------------------------------------------ Insights
+if page == "Walks":
+    # when you walk: recorded walks plus walks found in your step counts (no location is used)
+    span_days = st.segmented_control("Period ", [30, 90, 180], default=90, format_func=lambda d: f"{d} days") or 90
+    try:
+        wk = q(f"SELECT * FROM {be.cfg().table('gold_walks')} WHERE local_date >= :s ORDER BY start_local",
+               {"s": latest_day() - dt.timedelta(days=int(span_days))})
+    except Exception:
+        wk = pd.DataFrame()
+    if wk.empty:
+        st.info("No walks yet. They appear after the next daily run.")
+    else:
+        wk["start_hour"] = wk["start_hour"].astype(int)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Walks", len(wk), help="Recorded by the watch or found in your 10-minute step counts.")
+        c2.metric("Walks a week", f"{len(wk) / (int(span_days) / 7):.1f}")
+        c3.metric("Typical length", f"{wk['minutes'].median():.0f} min")
+        grid = wk.pivot_table(index="weekday", columns="start_hour", values="walk_id", aggfunc="count").reindex(
+            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]).reindex(columns=range(24)).fillna(0)
+        fig = px.imshow(grid, aspect="auto", color_continuous_scale="Blues", labels={"x": "Hour", "y": "", "color": "Walks"},
+                        title="When you walk (number of walks by weekday and start hour)")
+        st.plotly_chart(style(fig, 320), width="stretch")
+        st.caption(f"{int(wk['after_meal'].sum())} walks started 10-90 minutes after a logged lunch or dinner.")
+        try:
+            pats = q(f"SELECT statement, suggestion, confidence, samples FROM {be.cfg().table('gold_patterns')} "
+                     "WHERE active AND category = 'walk_timing' AND NOT coalesce(uses_synthetic, false)")
+        except Exception:
+            pats = pd.DataFrame()
+        for r in pats.to_dict("records"):
+            with st.container(border=True):
+                st.markdown(r["statement"])
+                st.caption(f"{r['confidence']} confidence, {r['samples']} days. {r['suggestion']}")
+
 if page == "Insights":
     a, b = st.columns([3, 2])
     with a:

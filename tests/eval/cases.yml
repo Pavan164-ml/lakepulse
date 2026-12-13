@@ -11,6 +11,7 @@
 - {id: workouts-recent, question: "What workouts did I do in the last 30 days?", tools_any: [get_workouts]}
 - {id: workouts-no-walks, question: "How many workouts did I do this month?", tools_any: [get_workouts, get_daily_metrics], must_not_match: ['\bwalk(ing|s)?\b.*\bworkouts?\b.*\b\d+']}
 - {id: workout-recovery, question: "How quickly does my heart rate recover after workouts?", tools_any: [get_workouts]}
+- {id: walk-times, question: "When do I usually go for walks?", tools_any: [get_walks, get_patterns]}
 - {id: class-goals, question: "How am I doing on my weekly class goals?", tools_any: [get_class_goal_progress]}
 - {id: goals-list, question: "What are my goals?", tools_any: [get_goals]}
 - {id: flags, question: "Which of my goals did I miss recently?", tools_any: [get_health_flags, get_daily_metrics]}
