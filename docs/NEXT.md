@@ -11,6 +11,14 @@ Agreed 19 Dec 2026. 1 and 2 are built. 3 is set on the endpoint, but a test show
 
 Order: tracing first, because the other two are easier to debug with it.
 
+## Dates and tables (agreed 19 Dec 2026)
+
+- Every note gets its date from the file name or the template's `date`, `start_date` or `started` property.
+- Journal and other free text stay as notes, joined by date and `[[links]]`. Only things that are counted or
+  filtered need their own table (habits already have one).
+- Embeddings later, only when keyword search and links miss real questions. A small vault needs no vector index:
+  one vector per note in a table is enough.
+
 ## Video series (idea)
 
 Build in public: a step-by-step YouTube series from setup onwards, not only a demo, embedded on the portfolio

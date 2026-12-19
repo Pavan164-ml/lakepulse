@@ -142,7 +142,7 @@ if page == "Ask":
             if col.button(text, width="stretch"):
                 st.session_state.pending = text
     panel = st.container()
-    for m in st.session_state.chat:
+    for i, m in enumerate(st.session_state.chat):
         with panel.chat_message(m["role"], avatar=AVATARS.get(m["role"])):
             st.markdown(m["content"])
             for spec in m.get("charts", []):
@@ -152,6 +152,15 @@ if page == "Ask":
                     for s in m["steps"]:
                         st.caption(f"{s['tool']}({s['arguments']}) → {s['rows']} rows"
                                    + (f" · error: {s['error']}" if s.get("error") else ""))
+            if m["role"] == "assistant":
+                thumb = st.feedback("thumbs", key=f"fb-{st.session_state.cid}-{i}")
+                if thumb is not None and m.get("rated") != thumb:
+                    try:
+                        be.save_feedback(st.session_state.cid, st.session_state.chat[i - 1]["content"],
+                                         m["content"], thumb == 1)
+                        m["rated"] = thumb
+                    except Exception as exc:
+                        st.caption(f"Could not save the rating: {exc}")
     question = st.chat_input("Ask about your sleep, steps, heart, workouts, sitting...") or st.session_state.pop("pending", None)
     if question:
         st.session_state.chat.append({"role": "user", "content": question})
@@ -166,6 +175,7 @@ if page == "Ask":
                         draw_chart(spec)
                     st.session_state.chat.append({"role": "assistant", "content": res.answer, "charts": res.charts,
                                                   "steps": res.steps})
+                    st.rerun()  # redraw from history, which adds the thumbs under the new answer
                 except Exception as exc:
                     st.error(f"Something went wrong talking to the model or the warehouse: {exc}")
 

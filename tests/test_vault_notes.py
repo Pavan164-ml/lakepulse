@@ -44,3 +44,30 @@ def test_tools_search_and_read_notes(tmp_path, cfg, fake_sql, today):
     trackers = tools.call(ctx, "list_notes", {"folder": "08 Trackers"})
     assert [r["path"] for r in trackers["data"]] == ["08 Trackers/Slokas Learned.md"] and not trackers["note"]
     assert "08 Trackers" in tools.call(ctx, "list_notes", {"folder": "02 Knowledge"})["note"]
+
+
+def test_note_links(tmp_path, cfg, fake_sql, today):
+    files = {"08 Trackers/Slokas Learned.md": "| 1 | x | 2026-12-09 | [[Gurur Brahma]] |\nNext: [[Missing]]",
+             "08 Trackers/Slokas/Gurur Brahma.md": "---\nstatus: Learning\nstarted: 2026-12-10\n---\nSee [[Slokas Learned]]"}
+    for rel, text in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    notes = vault_notes.collect(tmp_path, ["08 Trackers"])
+    ctx = tools.ToolContext(fake_sql({"vault_notes": notes}), cfg, None, today)
+    got = tools.call(ctx, "note_links", {"name": "gurur brahma"})["data"]
+    assert [(r["direction"], r["title"]) for r in got] == [("links to", "Slokas Learned"),
+                                                           ("linked from", "Slokas Learned")]
+    assert tools.call(ctx, "note_links", {"name": "nope"})["note"]
+
+
+def test_goal_status_is_worked_out():
+    rows = [{"local_date": "2026-12-18", "steps": 7741.0, "sleep_hours": 6.5}]
+    text = tools._goal_status(rows, {"daily_steps": 6000, "sleep_hours": 7})
+    assert "steps 7741 met goal 6000" in text and "sleep_hours 6.5 below goal 7" in text
+
+
+def test_note_date_comes_from_properties_when_the_name_has_none():
+    note = vault_notes.parse_note("04 Decisions/Pause channel.md", "---\ndate: 2026-12-10\n---\nx")
+    assert note["local_date"] == "2026-12-10"
+    assert vault_notes.parse_note("08 Trackers/x.md", "---\nstarted: \"\"\n---\nx")["local_date"] is None

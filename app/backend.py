@@ -111,6 +111,16 @@ def agent():
     return HealthAgent(sql(), c, memory(), DatabricksChatModel.from_config(c), user_name=user_name())
 
 
+def save_feedback(conversation_id: str, question: str, answer: str, good: bool) -> None:
+    """Keep thumbs up/down in agent_feedback; the thumbs-down questions are candidates for new eval cases."""
+    table = cfg().table("agent_feedback")
+    fmt = (cfg().get("storage.table_format") or "delta").upper()
+    sql().execute(f"CREATE TABLE IF NOT EXISTS {table} (conversation_id STRING, question STRING, answer STRING, "
+                  f"good BOOLEAN, created_at TIMESTAMP) USING {fmt}")
+    sql().execute(f"INSERT INTO {table} VALUES (:cid, :q, :a, CAST(:good AS BOOLEAN), current_timestamp())",
+                  {"cid": conversation_id, "q": question, "a": answer, "good": "true" if good else "false"})
+
+
 def upload_manual(line: str, name: str) -> str:
     path = f"{cfg().raw_path('manual_dir')}/{name}"
     if LOCAL_WH:

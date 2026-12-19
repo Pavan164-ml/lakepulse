@@ -120,6 +120,18 @@ def _result(rows: list[dict], chart: dict | None = None, note: str | None = None
     return {"data": rows, "chart": chart, "note": " ".join(notes) or None}
 
 
+def _goal_status(rows: list[dict], goals: dict) -> str | None:
+    """Say met / not met in words: the model has got this comparison backwards when left to do it."""
+    lines = []
+    for col, key in (("steps", "daily_steps"), ("sleep_hours", "sleep_hours")):
+        goal = goals.get(key)
+        for r in rows[-14:]:
+            if goal and r.get(col) is not None:
+                v = float(r[col])
+                lines.append(f"{r['local_date']} {col} {v:g} {'met' if v >= goal else 'below'} goal {goal}")
+    return "Goal status (worked out for you, use as is): " + "; ".join(lines) + "." if lines else None
+
+
 # ---------------------------------------------------------------- data tools
 @tool("get_daily_metrics",
       "Daily health numbers for a date range (defaults to the last 14 days). Use for questions about "
@@ -136,7 +148,9 @@ def get_daily_metrics(ctx: ToolContext, **args) -> dict:
         "WHERE local_date BETWEEN :s AND :e ORDER BY local_date", {"s": start, "e": end})
     numeric = [c for c in cols if not c.endswith(("_met", "_ok"))][:3]
     missing = (end - start).days + 1 - len(rows)
-    note = f"{missing} day(s) in this range have no data at all." if missing > 0 else None
+    notes = [f"{missing} day(s) in this range have no data at all." if missing > 0 else None,
+             _goal_status(rows, ctx.cfg.get("goals") or {})]
+    note = " ".join(n for n in notes if n) or None
     return _result(rows, {"type": "line", "x": "local_date", "y": numeric,
                           "title": f"Daily {', '.join(numeric)} ({start} to {end})"}, note)
 
@@ -508,9 +522,19 @@ def list_notes(ctx: ToolContext, folder: str | None = None, **_) -> dict:
     note = None
     if folder and not rows:
         note = "No such folder. Folders are: " + ", ".join(sorted({r["folder"] for r in every}))
-    data = [{"path": r["path"], "date": r.get("local_date"), "properties": (r.get("properties") or "")[:200]}
+    data = [{"path": r["path"], "date": r.get("local_date"), "properties": (r.get("properties") or "")[:500]}
             for r in sorted(rows, key=lambda r: r["path"])]
     return {"data": data, "chart": None, "note": note}
+
+
+@tool("note_links",
+      "Follow the Obsidian [[links]] of one note: what it links to and which notes link back to it. Use it to "
+      "find connected notes, themes or people of an idea.",
+      {"name": {"type": "string", "description": "Note title or path, e.g. 'Slokas Learned'"}}, ["name"])
+def note_links(ctx: ToolContext, name: str, **_) -> dict:
+    found = vault_notes.links(_vault_rows(ctx), name)
+    note = None if found else "No note with that name. Use list_notes or search_notes to find it."
+    return {"data": found, "chart": None, "note": note}
 
 
 @tool("read_note", "Read one whole Obsidian note, using a path returned by search_notes.",

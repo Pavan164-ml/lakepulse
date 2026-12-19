@@ -40,4 +40,5 @@
 - {id: notes-journal, question: "Open my latest journal note and tell me what I wrote.", tools_any: [read_note, search_notes]}
 - {id: notes-count, question: "How many sloka notes do I have, and what is the status of each?", tools_any: [list_notes, search_notes]}
 - {id: notes-browse, question: "List the notes in my Decisions folder.", tools_any: [list_notes]}
+- {id: notes-links, question: "Which notes are linked to my Slokas Learned note?", tools_any: [note_links]}
 - {id: notes-full, question: "Read my whole career plan note and list its milestones.", tools_any: [read_note]}

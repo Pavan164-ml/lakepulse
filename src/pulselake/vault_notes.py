@@ -29,10 +29,14 @@ def parse_note(rel_path: str, text: str) -> dict:
     parts = rel_path.split("/")
     title = parts[-1].removesuffix(".md")
     day = DATED_NAME.fullmatch(title)
-    try:
-        local_date = dt.date.fromisoformat(day.group(1)).isoformat() if day else None
-    except ValueError:
-        local_date = None
+    local_date = None
+    # the file name first, then the date the vault's templates write (decisions, weeklies, trackers)
+    for value in (day.group(1) if day else None, *(meta.get(k) for k in ("date", "start_date", "started"))):
+        try:
+            local_date = dt.date.fromisoformat(str(value)[:10]).isoformat()
+            break
+        except ValueError:
+            continue
     return {"path": rel_path, "folder": parts[0], "title": title, "local_date": local_date,
             "properties": json.dumps(meta, default=str), "content": text.strip()}
 
@@ -53,6 +57,28 @@ def collect(vault: str | Path, folders: list[str]) -> list[dict]:
 
 def to_ndjson(notes: list[dict]) -> str:
     return "".join(json.dumps(n, ensure_ascii=False) + "\n" for n in notes)
+
+
+WIKILINK = re.compile(r"\[\[([^\]|#^]+)")
+
+
+def _link_names(row: dict) -> list[str]:
+    text = f"{row.get('properties') or ''} {row.get('content') or ''}"
+    return list(dict.fromkeys(m.strip().rstrip("\\").split("/")[-1] for m in WIKILINK.findall(text)))
+
+
+def links(rows: list[dict], name: str) -> list[dict]:
+    """One hop around a note: the notes it links to, then the notes linking back. [] for an unknown name."""
+    wanted = name.strip().removesuffix(".md").lower()
+    me = next((r for r in rows if wanted in (r["title"].lower(), r["path"].removesuffix(".md").lower())), None)
+    if not me:
+        return []
+    by_title = {r["title"].lower(): r for r in rows}
+    out = [{"direction": "links to", "title": n, "path": by_title[n.lower()]["path"]}
+           for n in _link_names(me) if n.lower() in by_title]
+    out += [{"direction": "linked from", "title": r["title"], "path": r["path"]} for r in rows
+            if r is not me and me["title"].lower() in (n.lower() for n in _link_names(r))]
+    return out
 
 
 def search(rows: list[dict], query: str | None, limit: int = 20, snippet: int = 600) -> list[dict]:
