@@ -1,6 +1,6 @@
 # Next up
 
-Agreed 19 Dec 2026. 1 and 2 are built. 3 is set on the endpoint, but a test showed no sign it is enforced.
+Agreed 19 Dec 2026. 1 and 2 are built. 3: AI Gateway guardrails are set on the endpoint, but a test showed no sign they are enforced, so the checks now also run in code (`agent/guardrails.py`).
 
 1. **MLflow tracing**: record each agent run as spans (model call, tool call, time taken), so a demo can show
    what the agent did and where the time went.
@@ -8,6 +8,8 @@ Agreed 19 Dec 2026. 1 and 2 are built. 3 is set on the endpoint, but a test show
    the answer. Add MLflow LLM judges that score whether the answer is correct and grounded in the data.
 3. **Guardrails through AI Gateway**: stop private details and unsafe requests getting through, and cover the
    security side. First check what AI Gateway offers on Free Edition.
+   Status: code-side checks built and tested. Still to do: re-test the endpoint with a plain request holding a fake
+   email (no tools). Gateway guardrails skip tool calls and intermediate answers anyway, so keep the code checks.
 
 Order: tracing first, because the other two are easier to debug with it.
 

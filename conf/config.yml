@@ -29,6 +29,11 @@ llm:
   max_tokens: 1500
   max_tool_rounds: 6
 
+# Our own checks on the question, tool text and answer (agent/guardrails.py). AI Gateway on the endpoint
+# showed no sign of being enforced on Free Edition, so these do not depend on it.
+guardrails:
+  enabled: true
+
 agent:
   mode: local                   # local = agent runs inside the Databricks App; endpoint = call a Model Serving endpoint
   serving_endpoint: pulselake-agent

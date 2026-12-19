@@ -207,6 +207,12 @@ model endpoint, memory backend, nudge settings and report settings. Jobs accept
 - GPS, profile, friends, photos and mood free text are dropped at ingest and never shown.
 - Generated test data is marked (`is_synthetic`, `synthetic_parts`, `uses_synthetic`) and
   never presented as your insight.
+- Guardrails in our own code (`agent/guardrails.py`, switch `guardrails.enabled`): emails, phone, card and
+  ID numbers are redacted from questions, tool text and answers before the model or memory keeps them;
+  "ignore your instructions" and prompt-extraction messages get a fixed reply; self-harm messages get
+  a care message; instruction-like text inside notes is neutralised; diagnosis-style wording gets a
+  "not a diagnosis" line. Hits are recorded in the MLflow trace (names only, never the matched text).
+  AI Gateway on the endpoint showed no sign of being enforced on Free Edition, so these do not rely on it.
 - The agent can read only gold tables and a few silver tables through a SQL guard.
 
 ## Docs

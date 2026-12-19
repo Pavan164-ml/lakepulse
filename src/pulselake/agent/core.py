@@ -18,7 +18,7 @@ import uuid
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from pulselake.agent import prompts, tools, tracing
+from pulselake.agent import guardrails, prompts, tools, tracing
 from pulselake.memory.base import Turn
 
 
@@ -29,6 +29,7 @@ class AgentResult:
     charts: list[dict] = field(default_factory=list)
     steps: list[dict] = field(default_factory=list)
     model: str | None = None
+    guardrail_hits: list[str] = field(default_factory=list)
 
 
 _INLINE_CALL = re.compile(r"\{\s*\"(?:name|function)\"\s*:.*\}", re.S)
@@ -95,9 +96,17 @@ class HealthAgent:
 
     # -------------------------------------------------------------- main loop
     def ask(self, question: str, conversation_id: str | None = None) -> AgentResult:
-        with tracing.span("ask", "AGENT", {"question": question}) as root:
-            result = self._ask(question, conversation_id)
-            root.set_outputs({"answer": result.answer, "tools": [s["tool"] for s in result.steps]})
+        on = bool(self.cfg.get("guardrails.enabled", True))
+        verdict = guardrails.check_input(question) if on else guardrails.Verdict(question)
+        hits = list(verdict.hits)
+        with tracing.span("ask", "AGENT", {"question": verdict.text}) as root:
+            if verdict.blocked:
+                result = AgentResult(answer=verdict.text, conversation_id=conversation_id or uuid.uuid4().hex[:12])
+            else:
+                result = self._ask(verdict.text, conversation_id, on, hits)
+            result.guardrail_hits = hits
+            root.set_outputs({"answer": result.answer, "tools": [s["tool"] for s in result.steps],
+                              "guardrail_hits": hits, "blocked": verdict.blocked})
             return result
 
     def _chat(self, messages: list[dict], specs: list[dict] | None) -> dict:
@@ -114,7 +123,8 @@ class HealthAgent:
                                  "note": out.get("note")})
             return out
 
-    def _ask(self, question: str, conversation_id: str | None) -> AgentResult:
+    def _ask(self, question: str, conversation_id: str | None, guard: bool = False,
+             hits: list[str] | None = None) -> AgentResult:
         cid = conversation_id or uuid.uuid4().hex[:12]
         history = self.memory.history(cid, int(self.cfg.get("agent.history_turns", 12)))
         messages: list[dict] = [{"role": "system", "content": self.system_prompt(question)}]
@@ -145,7 +155,13 @@ class HealthAgent:
                                      "error": out.get("error")})
                 if out.get("chart") and out.get("data"):
                     result.charts.append({**out["chart"], "data": out["data"]})
-                messages.append({"role": "tool", "tool_call_id": call["id"], "content": tools.for_model(out)})
+                content = tools.for_model(out)
+                if guard:
+                    seen = guardrails.clean_tool_text(content)
+                    content = seen.text
+                    if hits is not None:
+                        hits.extend(seen.hits)
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
         else:
             # ran out of tool rounds: ask for a final answer without tools
             reply = self._chat(messages + [{"role": "user", "content":
@@ -155,6 +171,11 @@ class HealthAgent:
         if not result.answer:
             result.answer = "I couldn't produce an answer this time. Try asking in a different way."
         self.memory.add_turn(Turn(cid, "user", question))
+        if guard:
+            out = guardrails.check_output(result.answer)
+            result.answer = out.text
+            if hits is not None:
+                hits.extend(out.hits)
         self.memory.add_turn(Turn(cid, "assistant", result.answer, metadata=json.dumps(
             {"steps": result.steps, "model": result.model, "charts": [
                 {k: v for k, v in c.items() if k != "data"} for c in result.charts]}, default=str)))
