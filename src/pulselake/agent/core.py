@@ -34,6 +34,9 @@ class AgentResult:
 _INLINE_CALL = re.compile(r"\{\s*\"(?:name|function)\"\s*:.*\}", re.S)
 
 
+NOTE_TOOLS = {"search_notes", "read_note", "list_notes", "note_links"}
+
+
 def _inline_tool_call(content: str) -> dict | None:
     """Some open models write the tool call as JSON text instead of a structured call. Accept that too."""
     m = _INLINE_CALL.search(content or "")
@@ -97,7 +100,10 @@ class HealthAgent:
     def ask(self, question: str, conversation_id: str | None = None) -> AgentResult:
         with tracing.span("ask", "AGENT", {"question": question}) as root:
             result = self._ask(question, conversation_id)
-            root.set_outputs({"answer": result.answer, "tools": [s["tool"] for s in result.steps]})
+            used = [s["tool"] for s in result.steps]
+            # an answer built from notes can quote them, so it stays out of the trace
+            answer = "[withheld: used notes]" if NOTE_TOOLS & set(used) else result.answer
+            root.set_outputs({"answer": answer, "tools": used})
             return result
 
     def _chat(self, messages: list[dict], specs: list[dict] | None) -> dict:
@@ -140,7 +146,12 @@ class HealthAgent:
             messages.append({"role": "assistant", "content": reply.get("content") or "", "tool_calls": calls})
             for call in calls:
                 name, args = call["function"]["name"], call["function"]["arguments"]
-                out = self._tool(ctx, name, args)
+                if (name in ("remember", "forget") and NOTE_TOOLS & {s["tool"] for s in result.steps}
+                        and name not in question.lower()):
+                    # note text could be asking for this; only the user may change memory after a note was read
+                    out = {"data": [], "error": f"{name} is blocked after reading notes unless the user asks"}
+                else:
+                    out = self._tool(ctx, name, args)
                 result.steps.append({"tool": name, "arguments": args, "rows": len(out.get("data") or []),
                                      "error": out.get("error")})
                 if out.get("chart") and out.get("data"):

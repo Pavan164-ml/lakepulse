@@ -12,11 +12,14 @@ from pathlib import Path
 
 import yaml
 
+from pulselake import privacy
+
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 DATED_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})")
 
 
-def parse_note(rel_path: str, text: str) -> dict:
+def parse_note(rel_path: str, text: str) -> dict | None:
+    """One note as a row, with private parts cut and recognisable private numbers masked; None if private."""
     meta: dict = {}
     m = FRONTMATTER.match(text)
     if m:
@@ -26,6 +29,10 @@ def parse_note(rel_path: str, text: str) -> dict:
         except (yaml.YAMLError, ValueError):
             meta = {}
         text = text[m.end():]
+    if privacy.is_private(meta):
+        return None
+    meta = privacy.mask_value(meta)
+    text = privacy.mask(privacy.strip_private(text))
     parts = rel_path.split("/")
     title = parts[-1].removesuffix(".md")
     day = DATED_NAME.fullmatch(title)
@@ -51,7 +58,9 @@ def collect(vault: str | Path, folders: list[str]) -> list[dict]:
             # a link inside an allowed folder must not pull in a file from somewhere else
             if not path.resolve().is_relative_to(base.resolve()):
                 continue
-            notes.append(parse_note(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8-sig")))
+            note = parse_note(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8-sig"))
+            if note:
+                notes.append(note)
     return notes
 
 

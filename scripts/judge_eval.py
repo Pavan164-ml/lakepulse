@@ -22,7 +22,8 @@ from pulselake.config import Config  # noqa: E402
 from pulselake.memory.local_store import LocalMemoryStore  # noqa: E402
 from pulselake.sql_client import WarehouseSqlClient  # noqa: E402
 
-DEFAULT_IDS = "daily-steps,sleep-week,notes-slokas,notes-count,notes-journal,habit-streaks"
+# note questions are left out: the judge keeps what the tools returned. Ask for them with --ids.
+DEFAULT_IDS = "daily-steps,sleep-week,habit-streaks"
 
 
 class Recording(HealthAgent):
