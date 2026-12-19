@@ -55,7 +55,7 @@ def to_ndjson(notes: list[dict]) -> str:
     return "".join(json.dumps(n, ensure_ascii=False) + "\n" for n in notes)
 
 
-def search(rows: list[dict], query: str | None, limit: int = 8, snippet: int = 600) -> list[dict]:
+def search(rows: list[dict], query: str | None, limit: int = 20, snippet: int = 600) -> list[dict]:
     """Keyword ranking: title and path matches count more than body matches. No query = newest first."""
     words = [w for w in re.findall(r"\w+", (query or "").lower()) if len(w) > 2]
     scored = []

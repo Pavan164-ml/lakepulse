@@ -30,3 +30,13 @@ def test_tools_search_and_read_notes(tmp_path, cfg, fake_sql, today):
     assert len(tools.call(ctx, "search_notes", {"start_date": "2026-11-01"})["data"]) == 1
     assert "two sum" in tools.call(ctx, "read_note", {"path": "01 Daily/2026-11-28.md"})["data"][0]["content"]
     assert tools.call(ctx, "read_note", {"path": "07 Money/x.md"})["error"]
+
+    wrong = tools.call(ctx, "search_notes", {"query": "sloka", "folder": "02 Knowledge"})["data"]
+    assert [f["path"] for f in wrong] == [f["path"] for f in found]
+    dated = tools.call(ctx, "search_notes", {"query": "vakratunda", "folder": "08 Trackers", "start_date": "2026-11-01"})
+    assert dated["data"][0]["path"] == "08 Trackers/Slokas Learned.md" and "loosened" in dated["note"]
+
+    # the app's real call: folder and dates, no query. Undated trackers must survive, daily notes must not flood in
+    listed = tools.call(ctx, "search_notes", {"folder": "08 Trackers", "start_date": "2026-01-01",
+                                              "end_date": "2026-12-19"})["data"]
+    assert [f["path"] for f in listed] == ["08 Trackers/Slokas Learned.md"]

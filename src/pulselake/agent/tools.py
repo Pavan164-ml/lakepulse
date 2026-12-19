@@ -474,18 +474,28 @@ def run_sql(ctx: ToolContext, query: str, chart_x: str | None = None, chart_y: s
       "career plan (DSA, system design, portfolio) and trackers such as slokas learned. Leave query empty to "
       "get the newest notes. Cite the note path in the answer.",
       {"query": {"type": "string", "description": "Keywords, e.g. 'sloka' or 'DSA trees'"},
-       "folder": {"type": "string", "description": "Optional top-level folder, e.g. '01 Daily'"},
+       "folder": {"type": "string", "description": "Leave out unless sure. Only these exist: 01 Daily, 02 Weekly, "
+                  "04 Decisions, 05 Tasks, 06 Career, 08 Trackers (slokas are in 08 Trackers)"},
        "start_date": {"type": "string", "description": "YYYY-MM-DD, dated notes only"},
        "end_date": {"type": "string", "description": "YYYY-MM-DD, dated notes only"}})
 def search_notes(ctx: ToolContext, query: str | None = None, folder: str | None = None, **args) -> dict:
-    rows = _vault_rows(ctx)
-    if folder:
-        rows = [r for r in rows if r["folder"].lower() == folder.lower()]
+    every = _vault_rows(ctx)
+    in_folder = every
+    if folder:  # a made-up folder name falls back to all folders
+        in_folder = [r for r in every if r["folder"].lower() == folder.lower()] or every
+    rows = in_folder
     if args.get("start_date") or args.get("end_date"):
         start, end = _date(args.get("start_date"), dt.date.min), _date(args.get("end_date"), dt.date.max)
         rows = [r for r in rows if r.get("local_date") and start <= _date(r["local_date"], dt.date.min) <= end]
+    # Loosen one filter at a time, dates first: trackers such as slokas have no date, and dropping the
+    # folder too early would let newer daily notes push them out of the results.
     found = vault_notes.search(rows, query)
-    return {"data": found, "chart": None, "note": None if found else "No note matched."}
+    note = None
+    if not found:
+        found = vault_notes.search(in_folder, query) or vault_notes.search(every, query)
+        note = ("Nothing matched with those filters, so they were loosened. Trackers such as slokas have no "
+                "date: report what they list and say the dates are not recorded." if found else "No note matched.")
+    return {"data": found, "chart": None, "note": note}
 
 
 @tool("read_note", "Read one whole Obsidian note, using a path returned by search_notes.",
