@@ -13,7 +13,7 @@ Order: tracing first, because the other two are easier to debug with it.
 
 ## Dates and tables (agreed 19 Dec 2026)
 
-- Every note gets its date from the file name or the template's `date`, `start_date` or `started` property.
+- Every note gets its date from the file name or the template's `date`, `start_date`, `started` or `date_of_inception` property.
 - Journal and other free text stay as notes, joined by date and `[[links]]`. Only things that are counted or
   filtered need their own table (habits already have one).
 - Embeddings later, only when keyword search and links miss real questions. A small vault needs no vector index:

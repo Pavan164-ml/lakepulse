@@ -31,7 +31,7 @@ def parse_note(rel_path: str, text: str) -> dict:
     day = DATED_NAME.fullmatch(title)
     local_date = None
     # the file name first, then the date the vault's templates write (decisions, weeklies, trackers)
-    for value in (day.group(1) if day else None, *(meta.get(k) for k in ("date", "start_date", "started"))):
+    for value in (day.group(1) if day else None, *(meta.get(k) for k in ("date", "start_date", "started", "date_of_inception"))):
         try:
             local_date = dt.date.fromisoformat(str(value)[:10]).isoformat()
             break
