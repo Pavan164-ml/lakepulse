@@ -18,7 +18,7 @@ import uuid
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from pulselake.agent import prompts, tools
+from pulselake.agent import prompts, tools, tracing
 from pulselake.memory.base import Turn
 
 
@@ -95,6 +95,26 @@ class HealthAgent:
 
     # -------------------------------------------------------------- main loop
     def ask(self, question: str, conversation_id: str | None = None) -> AgentResult:
+        with tracing.span("ask", "AGENT", {"question": question}) as root:
+            result = self._ask(question, conversation_id)
+            root.set_outputs({"answer": result.answer, "tools": [s["tool"] for s in result.steps]})
+            return result
+
+    def _chat(self, messages: list[dict], specs: list[dict] | None) -> dict:
+        with tracing.span("model", "CHAT_MODEL", {"messages": len(messages)}) as current:
+            reply = self.llm.chat(messages, specs)
+            current.set_outputs({"model": reply.get("model"),
+                                 "tool_calls": [c["function"]["name"] for c in reply.get("tool_calls") or []]})
+            return reply
+
+    def _tool(self, ctx: tools.ToolContext, name: str, args) -> dict:
+        with tracing.span(name, "TOOL", {"arguments": args}) as current:
+            out = tools.call(ctx, name, args)
+            current.set_outputs({"rows": len(out.get("data") or []), "error": out.get("error"),
+                                 "note": out.get("note")})
+            return out
+
+    def _ask(self, question: str, conversation_id: str | None) -> AgentResult:
         cid = conversation_id or uuid.uuid4().hex[:12]
         history = self.memory.history(cid, int(self.cfg.get("agent.history_turns", 12)))
         messages: list[dict] = [{"role": "system", "content": self.system_prompt(question)}]
@@ -108,7 +128,7 @@ class HealthAgent:
         result = AgentResult(answer="", conversation_id=cid)
 
         for _ in range(int(self.cfg.get("llm.max_tool_rounds", 6))):
-            reply = self.llm.chat(messages, specs)
+            reply = self._chat(messages, specs)
             result.model = reply.get("model")
             calls = reply.get("tool_calls") or []
             if not calls:
@@ -120,7 +140,7 @@ class HealthAgent:
             messages.append({"role": "assistant", "content": reply.get("content") or "", "tool_calls": calls})
             for call in calls:
                 name, args = call["function"]["name"], call["function"]["arguments"]
-                out = tools.call(ctx, name, args)
+                out = self._tool(ctx, name, args)
                 result.steps.append({"tool": name, "arguments": args, "rows": len(out.get("data") or []),
                                      "error": out.get("error")})
                 if out.get("chart") and out.get("data"):
@@ -128,7 +148,7 @@ class HealthAgent:
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": tools.for_model(out)})
         else:
             # ran out of tool rounds: ask for a final answer without tools
-            reply = self.llm.chat(messages + [{"role": "user", "content":
+            reply = self._chat(messages + [{"role": "user", "content":
                                   "Answer now with what you have; say what you couldn't check."}], None)
             result.answer = (reply.get("content") or "").strip()
 

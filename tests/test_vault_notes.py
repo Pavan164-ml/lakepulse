@@ -40,3 +40,7 @@ def test_tools_search_and_read_notes(tmp_path, cfg, fake_sql, today):
     listed = tools.call(ctx, "search_notes", {"folder": "08 Trackers", "start_date": "2026-01-01",
                                               "end_date": "2026-12-19"})["data"]
     assert [f["path"] for f in listed] == ["08 Trackers/Slokas Learned.md"]
+
+    trackers = tools.call(ctx, "list_notes", {"folder": "08 Trackers"})
+    assert [r["path"] for r in trackers["data"]] == ["08 Trackers/Slokas Learned.md"] and not trackers["note"]
+    assert "08 Trackers" in tools.call(ctx, "list_notes", {"folder": "02 Knowledge"})["note"]

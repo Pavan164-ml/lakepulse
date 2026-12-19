@@ -1,6 +1,6 @@
 # Next up
 
-Agreed 19 Dec 2026. None of these is built yet.
+Agreed 19 Dec 2026. 1 and 2 are built. 3 is set on the endpoint, but a test showed no sign it is enforced.
 
 1. **MLflow tracing**: record each agent run as spans (model call, tool call, time taken), so a demo can show
    what the agent did and where the time went.

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Pavan164-ml/lakepulse
-          ref: lifelake-vault-notes   # change to main after the branch is merged
+          ref: main
           path: pulselake
       - uses: actions/setup-python@v5
         with:

@@ -5,6 +5,11 @@ env:
     valueFrom: sql-warehouse          # filled from the app resource in resources/apps.yml
   - name: PULSELAKE_LLM_ENDPOINT
     valueFrom: llm
+  # MLflow tracing: one trace per question (see src/pulselake/agent/tracing.py)
+  - name: MLFLOW_TRACKING_URI
+    value: databricks
+  - name: MLFLOW_EXPERIMENT_ID
+    valueFrom: experiment
   # Keep these in step with the bundle variables catalog / schema
   - name: PULSELAKE_STORAGE_CATALOG
     value: personal_os

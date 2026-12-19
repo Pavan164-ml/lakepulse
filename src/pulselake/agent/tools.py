@@ -498,6 +498,21 @@ def search_notes(ctx: ToolContext, query: str | None = None, folder: str | None 
     return {"data": found, "chart": None, "note": note}
 
 
+@tool("list_notes",
+      "List the user's Obsidian notes (path, date, properties such as status) without their text. Use it to "
+      "browse or count: how many slokas there are, which tasks exist, or what to open when search finds nothing.",
+      {"folder": {"type": "string", "description": "Optional folder, e.g. '08 Trackers'"}})
+def list_notes(ctx: ToolContext, folder: str | None = None, **_) -> dict:
+    every = _vault_rows(ctx)
+    rows = [r for r in every if not folder or r["folder"].lower() == folder.lower()]
+    note = None
+    if folder and not rows:
+        note = "No such folder. Folders are: " + ", ".join(sorted({r["folder"] for r in every}))
+    data = [{"path": r["path"], "date": r.get("local_date"), "properties": (r.get("properties") or "")[:200]}
+            for r in sorted(rows, key=lambda r: r["path"])]
+    return {"data": data, "chart": None, "note": note}
+
+
 @tool("read_note", "Read one whole Obsidian note, using a path returned by search_notes.",
       {"path": {"type": "string"}}, ["path"])
 def read_note(ctx: ToolContext, path: str, **_) -> dict:
