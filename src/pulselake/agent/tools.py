@@ -483,6 +483,9 @@ def run_sql(ctx: ToolContext, query: str, chart_x: str | None = None, chart_y: s
 
 
 # ---------------------------------------------------------------- Obsidian notes
+JOURNAL = ("01 Daily", "02 Weekly")
+
+
 @tool("search_notes",
       "Search the user's Obsidian notes: daily journal and habit properties, weekly reviews, decisions, tasks, "
       "career plan (DSA, system design, portfolio) and trackers such as slokas learned. Leave query empty to "
@@ -505,7 +508,13 @@ def search_notes(ctx: ToolContext, query: str | None = None, folder: str | None 
     # folder too early would let newer daily notes push them out of the results.
     found = vault_notes.search(rows, query)
     note = None
-    if not found:
+    if args.get("start_date") and rows and (end - start).days <= 14:
+        # a week or two: return every note of the period, journal in full. Keywords would hide days.
+        found = [{"path": r["path"], "date": r.get("local_date"), "properties": r.get("properties"),
+                  "excerpt": (r.get("content") or "")[:8000 if r["folder"] in JOURNAL else 600]}
+                 for r in sorted(rows, key=lambda r: (r["folder"] not in JOURNAL, str(r["local_date"])))]
+        note = "Every note dated in this range is listed, journal notes in full. Read them all before answering."
+    elif not found:
         found = vault_notes.search(in_folder, query) or vault_notes.search(every, query)
         note = ("Nothing matched with those filters, so they were loosened. Trackers such as slokas have no "
                 "date: report what they list and say the dates are not recorded." if found else "No note matched.")

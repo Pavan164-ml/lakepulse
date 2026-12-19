@@ -71,3 +71,12 @@ def test_note_date_comes_from_properties_when_the_name_has_none():
     note = vault_notes.parse_note("04 Decisions/Pause channel.md", "---\ndate: 2026-12-10\n---\nx")
     assert note["local_date"] == "2026-12-10"
     assert vault_notes.parse_note("08 Trackers/x.md", "---\nstarted: \"\"\n---\nx")["local_date"] is None
+
+
+def test_a_week_returns_every_journal_note_in_full(cfg, fake_sql, today):
+    day = lambda d, text: vault_notes.parse_note(f"01 Daily/{d}.md", text)
+    notes = [day("2026-11-27", "x" * 3000 + " end of a long summary"), day("2026-11-28", "rough day")]
+    ctx = tools.ToolContext(fake_sql({"vault_notes": notes}), cfg, None, today)
+    got = tools.call(ctx, "search_notes", {"query": "rough", "start_date": "2026-11-23", "end_date": "2026-11-29"})
+    assert [r["date"] for r in got["data"]] == ["2026-11-27", "2026-11-28"]
+    assert got["data"][0]["excerpt"].endswith("end of a long summary")
