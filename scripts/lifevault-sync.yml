@@ -1,0 +1,37 @@
+# Copy to .github/workflows/lifevault-sync.yml in your private vault repo.
+# On each push of a note it uploads the folders listed in PulseLake's conf/config.yml to Databricks.
+# Add two repository secrets first: DATABRICKS_HOST and DATABRICKS_TOKEN.
+name: Send notes to PulseLake
+
+on:
+  push:
+    paths: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lifevault-sync
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vault
+      - uses: actions/checkout@v4
+        with:
+          repository: Pavan164-ml/lakepulse
+          ref: lifelake-vault-notes   # change to main after the branch is merged
+          path: pulselake
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install databricks-sdk pyyaml
+      - run: python pulselake/scripts/vault_push.py --vault vault
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}

@@ -8,8 +8,9 @@ Rules every tool follows (from the data spec):
 * Aggregates only. No tool returns minute rows, and the free SQL tool can't read minute tables.
 * Rows built from generated test data carry ``is_synthetic`` (or ``synthetic_parts``) and a note,
   so the model labels them and never presents them as the user's real results.
-* No GPS, free-text mood notes, Samsung stress ``level``/``flag`` or ``sleep.factor_*`` ever reach
+* No GPS, Samsung mood notes, Samsung stress ``level``/``flag`` or ``sleep.factor_*`` ever reach
   the model; those columns are dropped at ingestion or never exposed.
+* Obsidian note text does reach the model, but only from the folders in ``vault.folders``.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from pulselake import vault_notes
 from pulselake.agent import sql_guard
 from pulselake.memory.base import KINDS, Memory
 
@@ -464,6 +466,43 @@ def run_sql(ctx: ToolContext, query: str, chart_x: str | None = None, chart_y: s
     rows = ctx.sql.query(safe)
     chart = {"type": "line", "x": chart_x, "y": [chart_y], "title": chart_y} if chart_x and chart_y else None
     return _result(rows, chart)
+
+
+# ---------------------------------------------------------------- Obsidian notes
+@tool("search_notes",
+      "Search the user's Obsidian notes: daily journal and habit properties, weekly reviews, decisions, tasks, "
+      "career plan (DSA, system design, portfolio) and trackers such as slokas learned. Leave query empty to "
+      "get the newest notes. Cite the note path in the answer.",
+      {"query": {"type": "string", "description": "Keywords, e.g. 'sloka' or 'DSA trees'"},
+       "folder": {"type": "string", "description": "Optional top-level folder, e.g. '01 Daily'"},
+       "start_date": {"type": "string", "description": "YYYY-MM-DD, dated notes only"},
+       "end_date": {"type": "string", "description": "YYYY-MM-DD, dated notes only"}})
+def search_notes(ctx: ToolContext, query: str | None = None, folder: str | None = None, **args) -> dict:
+    rows = _vault_rows(ctx)
+    if folder:
+        rows = [r for r in rows if r["folder"].lower() == folder.lower()]
+    if args.get("start_date") or args.get("end_date"):
+        start, end = _date(args.get("start_date"), dt.date.min), _date(args.get("end_date"), dt.date.max)
+        rows = [r for r in rows if r.get("local_date") and start <= _date(r["local_date"], dt.date.min) <= end]
+    found = vault_notes.search(rows, query)
+    return {"data": found, "chart": None, "note": None if found else "No note matched."}
+
+
+@tool("read_note", "Read one whole Obsidian note, using a path returned by search_notes.",
+      {"path": {"type": "string"}}, ["path"])
+def read_note(ctx: ToolContext, path: str, **_) -> dict:
+    for r in _vault_rows(ctx):
+        if r["path"] == path:
+            return {"data": [{"path": path, "date": r.get("local_date"), "properties": r.get("properties"),
+                              "content": (r.get("content") or "")[:12000]}], "chart": None}
+    return {"data": [], "error": "No such note", "chart": None}
+
+
+def _vault_rows(ctx: ToolContext) -> list[dict]:
+    rows = ctx.sql.query(f"SELECT path, folder, title, local_date, properties, content "
+                         f"FROM {ctx.cfg.table('vault_notes')}")
+    allowed = set(ctx.cfg["vault"]["folders"])  # removing a folder from the config hides it at once
+    return [r for r in rows if r["folder"] in allowed]
 
 
 # ---------------------------------------------------------------- goals and memory

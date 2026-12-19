@@ -14,6 +14,11 @@ ingest:
   manual_dir: manual                     # weight entries typed in the app land here
   habits_dir: habits                     # habit ticks and evening check-ins from the phone app (NDJSON)
   default_timezone: Asia/Kolkata         # used when a record has no offset
+  vault_dir: vault                       # snapshot of the allowed Obsidian folders (scripts/vault_push.py)
+
+# Only these Obsidian folders are uploaded and readable by the agent. Everything else stays on the laptop.
+vault:
+  folders: ["01 Daily", "02 Weekly", "04 Decisions", "05 Tasks", "06 Career", "08 Trackers"]
 
 llm:
   # Any Databricks Foundation Model API endpoint that supports tool calling.

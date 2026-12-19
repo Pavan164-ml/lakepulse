@@ -137,6 +137,22 @@ Open **Serving** and check that `databricks-meta-llama-3-3-70b-instruct` is list
 another Databricks-hosted model, change `llm.endpoint` in `conf/config.yml` and the
 `llm_endpoint` bundle variable. The fallback is `databricks-gpt-oss-120b`.
 
+## Obsidian notes (optional)
+
+The agent can search your Obsidian notes. Only the folders in `vault.folders` (`conf/config.yml`)
+are uploaded; note text from them is sent to the Databricks-hosted model when you ask about it.
+
+```powershell
+python scripts/vault_push.py --vault "C:\path\to\vault" --dry-run
+python scripts/vault_push.py --vault "C:\path\to\vault"
+```
+
+The next daily run loads the upload into `vault_notes`.
+
+To send notes automatically, keep your vault in a private GitHub repo, copy
+`scripts/lifevault-sync.yml` to `.github/workflows/` there, and add the repository secrets
+`DATABRICKS_HOST` and `DATABRICKS_TOKEN`. Each push that changes a note uploads the folders again.
+
 ## Daily phone sync (Android)
 
 1. On GitHub open **Actions → Android APK → Run workflow**. When it finishes, download

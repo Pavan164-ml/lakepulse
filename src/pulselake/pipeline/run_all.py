@@ -18,7 +18,9 @@ from pulselake.pipeline import bronze
 
 def ingest(spark: SparkSession, cfg: Config) -> dict:
     spark.conf.set("spark.sql.session.timeZone", "UTC")  # all parsing assumes UTC; local time is derived
-    return bronze.run(spark, cfg)
+    from pulselake.ingest import vault
+
+    return {**bronze.run(spark, cfg), "vault_notes": vault.load(spark, cfg)}
 
 
 def analytics(spark: SparkSession, cfg: Config) -> dict:
